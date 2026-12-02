@@ -1,0 +1,202 @@
+<resources>
+    <string name="app_name">Rindawn</string>
+
+    <!-- 00 Welcome Screen -->
+    <string name="welcome_brand">Rindawn</string>
+    <string name="welcome_logo_cd">Rindawn logo</string>
+    <string name="welcome_hero_cd">Sunlit botanical garden with lush ferns, ornamental grasses, and a natural stone pathway</string>
+    <string name="welcome_title">Start to make your dream garden!</string>
+    <string name="welcome_subtitle">Imagine it. Describe it. Let AI bring your\ndream garden to life.</string>
+    <string name="welcome_start_now">Start Now</string>
+    <string name="welcome_footer">Let\u2019s grow something beautiful.</string>
+
+    <!-- 01B Garden Preferences -->
+    <string name="pref_eyebrow">GARDEN PROFILE (OPTIONAL)</string>
+    <string name="pref_header_title">Shape your\nsanctuary</string>
+    <string name="pref_intro_plant_cd">Botanical plant decoration</string>
+
+    <string name="pref_sec1_num">01</string>
+    <string name="pref_sec1_title">Garden location</string>
+    <string name="pref_sec1_subtitle">Where will your plants live?</string>
+    <string name="pref_loc_indoor">Indoor</string>
+    <string name="pref_loc_indoor_desc">Bright rooms &amp; sills</string>
+    <string name="pref_loc_outdoor">Outdoor</string>
+    <string name="pref_loc_outdoor_desc">Patios, balconies &amp;\nyards</string>
+
+    <string name="pref_sec2_num">02</string>
+    <string name="pref_sec2_title">Garden size</string>
+    <string name="pref_sec2_subtitle">How much room do we have to work with?</string>
+    <string name="pref_size_small">Small</string>
+    <string name="pref_size_small_desc">Nook / Sill</string>
+    <string name="pref_size_medium">Medium</string>
+    <string name="pref_size_medium_desc">Patio / Room</string>
+    <string name="pref_size_large">Large</string>
+    <string name="pref_size_large_desc">Full Yard</string>
+    <string name="pref_size_custom">I have my own size</string>
+    <string name="pref_size_custom_hint">e.g. 3 x 4 meters</string>
+
+    <string name="pref_sec3_num">03</string>
+    <string name="pref_sec3_title">Sunlight</string>
+    <string name="pref_sec3_subtitle">Typical daily light your space receives</string>
+    <string name="pref_sun_full">Full Sun</string>
+    <string name="pref_sun_full_desc">6+ hours of direct sunlight</string>
+    <string name="pref_sun_partial">Partial Shade</string>
+    <string name="pref_sun_partial_desc">3\u20136 hours of gentle or filtered light</string>
+    <string name="pref_sun_shade">Full Shade</string>
+    <string name="pref_sun_shade_desc">Soft, indirect light most of the day</string>
+
+    <string name="pref_sec4_num">04</string>
+    <string name="pref_sec4_title">Garden atmosphere</string>
+    <string name="pref_sec4_subtitle">Choose the mood that inspires you</string>
+    <string name="pref_atmo_tropical">Tropical</string>
+    <string name="pref_atmo_tropical_desc">Lush &amp; vibrant</string>
+    <string name="pref_atmo_minimalist">Minimalist</string>
+    <string name="pref_atmo_minimalist_desc">Clean &amp; sculptural</string>
+    <string name="pref_atmo_elegant">Elegant</string>
+    <string name="pref_atmo_elegant_desc">Refined &amp; serene</string>
+    <string name="pref_atmo_natural">Natural</string>
+    <string name="pref_atmo_natural_desc">Wild &amp; organic</string>
+
+    <string name="pref_sec5_num">05</string>
+    <string name="pref_sec5_title">Maintenance preference</string>
+    <string name="pref_sec5_subtitle">How often do you enjoy tending your plants?</string>
+    <string name="pref_maint_low">Low</string>
+    <string name="pref_maint_low_desc">Easygoing</string>
+    <string name="pref_maint_medium">Medium</string>
+    <string name="pref_maint_medium_desc">Weekly care</string>
+    <string name="pref_maint_high">High</string>
+    <string name="pref_maint_high_desc">Hands-on</string>
+
+    <string name="pref_continue">Continue</string>
+    <string name="pref_skip">Skip optional questions</string>
+
+    <!-- 01 Sign In -->
+    <string name="sign_in_eyebrow">WELCOME BACK</string>
+    <string name="sign_in_title">Sign in to your\ngarden</string>
+    <string name="sign_in_logo_placeholder">[Logo X]</string>
+    <string name="sign_in_subtitle">Your AI-assisted garden styling &amp; plant matcher</string>
+    <string name="sign_in_email_label">Email address</string>
+    <string name="sign_in_email_placeholder">user@example.com</string>
+    <string name="sign_in_password_label">Password</string>
+    <string name="sign_in_password_show">Show</string>
+    <string name="sign_in_password_hide">Hide</string>
+    <string name="sign_in_forgot_password">Forgot password?</string>
+    <string name="sign_in_submit">Sign In</string>
+    <string name="sign_in_or_divider">or continue with</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="sign_in_no_account">Don\u2019t have an account?</string>
+    <string name="sign_in_create_account">Create account</string>
+    <string name="sign_in_error_email">Please enter a valid email address.</string>
+    <string name="sign_in_error_password">Password cannot be empty.</string>
+
+    <!-- 01A Register -->
+    <string name="register_eyebrow">JOIN RINDAWN</string>
+    <string name="register_title">Create your\naccount</string>
+    <string name="register_subtitle">Start designing and saving your dream garden</string>
+    <string name="register_name_label">Full name</string>
+    <string name="register_name_placeholder">Alex Rivera</string>
+    <string name="register_confirm_password_label">Confirm password</string>
+    <string name="register_submit">Create Account</string>
+    <string name="register_has_account">Already have an account?</string>
+    <string name="register_sign_in">Sign In</string>
+    <string name="register_error_name">Please enter your name.</string>
+    <string name="register_error_password_length">Password must be at least 6 characters.</string>
+    <string name="register_error_password_mismatch">Passwords do not match.</string>
+
+    <!-- 02 Home / AI Garden Designer -->
+    <string name="designer_tokens_left">%1$d AI Tokens left</string>
+    <string name="designer_headline">Tell us about\nthe garden you\u2019ve\nbeen dreaming of.</string>
+    <string name="designer_botanist_name">Rindawn Botanist</string>
+    <string name="designer_botanist_greeting">Hi! I\u2019m here to help you create your dream garden. What kind of garden would you love to have?</string>
+    <string name="designer_mood_title">Start with a mood</string>
+    <string name="designer_mood_hint">Tap to fill</string>
+    <string name="designer_input_placeholder">Describe your space, sunlight, or favorite plants...</string>
+    <string name="designer_upload_photo_cd">Upload garden photo</string>
+    <string name="designer_send_note_cd">Send garden note</string>
+
+    <string name="mood_minimalist">Minimalist Garden</string>
+    <string name="mood_minimalist_prompt">A minimalist garden with clean lines, sculptural greenery, and natural stone accents.</string>
+    <string name="mood_tropical">Tropical Garden</string>
+    <string name="mood_tropical_prompt">A lush tropical garden with broad-leaf ferns, palms, and vibrant foliage.</string>
+    <string name="mood_japanese">Japanese Garden</string>
+    <string name="mood_japanese_prompt">A serene Japanese garden with moss, bamboo, gravel paths, and a tranquil focal point.</string>
+    <string name="mood_cottage">Cottage Garden</string>
+    <string name="mood_cottage_prompt">A cozy cottage garden filled with blooming perennials, herbs, and winding pathways.</string>
+    <string name="mood_modern">Modern Garden</string>
+    <string name="mood_modern_prompt">A modern garden with structured planters, ornamental grasses, and warm evening lighting.</string>
+    <string name="home_title">Kanvas Taman</string>
+    <string name="home_settings">Pengaturan</string>
+    <string name="home_profile">Profil</string>
+    <string name="home_quota_title">Kuota Harian AI</string>
+    <string name="home_quota_remaining">Sisa token hari ini: %1$d/%2$d</string>
+    <string name="home_description_title">Deskripsi Taman</string>
+    <string name="home_description_placeholder">Contoh: sudut baca taman yang nyaman dengan luas 3 × 4 meter, jalan setapak batu, dengan budget maksimal 4 juta rupiah</string>
+    <string name="home_description_counter">%1$d/%2$d karakter</string>
+    <string name="home_optional">(opsional)</string>
+    <string name="home_style_title">Pilih gaya</string>
+    <string name="home_palette_title">Pilih palet warna</string>
+    <string name="home_palette_active">Preset Aktif</string>
+    <string name="home_generate">Buat Desain Taman</string>
+
+    <string name="style_modern">Modern</string>
+    <string name="style_minimalist">Minimalis</string>
+    <string name="style_cozy">Nyaman</string>
+    <string name="style_rustic">Rustik</string>
+    <string name="style_tropical">Tropis</string>
+
+    <string name="palette_forest">Nuansa Hutan</string>
+    <string name="palette_forest_desc">Hijau Lumut &amp; Daun Muda</string>
+    <string name="palette_neutral">Netral Minimalis</string>
+    <string name="palette_neutral_desc">Batu &amp; Kayu Birch Lembut</string>
+    <string name="palette_floral">Floral Romantis</string>
+    <string name="palette_floral_desc">Blush &amp; Kelopak Amber</string>
+    <string name="palette_desert">Gurun Hangat</string>
+    <string name="palette_desert_desc">Terakota &amp; Pasir</string>
+
+    <!-- 03 Garden Design Results -->
+    <string name="results_badge">AI Curated Design</string>
+    <string name="results_title">Serene Courtyard\nSanctuary</string>
+    <string name="results_subtitle">A tranquil, layered shade garden designed for quiet morning coffee and effortless seasonal beauty.</string>
+    <string name="results_tag_style">Japanese Zen</string>
+    <string name="results_tag_light">Part Shade</string>
+    <string name="results_tag_maint">Low Maintenance</string>
+    <string name="results_save">Save to My Garden</string>
+    <string name="results_saved">Saved to My Garden</string>
+    <string name="results_regenerate">Regenerate Design</string>
+    <string name="results_view_details">View Plant Details</string>
+    <string name="results_palette_eyebrow">BOTANICAL PALETTE</string>
+    <string name="results_palette_title">Included Plants</string>
+    <string name="results_species_count">%1$d Species</string>
+
+    <!-- 04 Plant Recommendations -->
+    <string name="plants_eyebrow">AI BOTANICAL MATCH</string>
+    <string name="plants_title">Curated for\nYour Garden</string>
+    <string name="plants_subtitle">Selected for your Zone 7b\ndappled shade &amp; loamy soil\nprofile.</string>
+    <string name="plants_filter_all">All</string>
+    <string name="plants_filter_trees">Trees</string>
+    <string name="plants_filter_shrubs">Shrubs</string>
+    <string name="plants_filter_groundcover">Groundcover</string>
+    <string name="plants_generate_cta">Generate My Garden</string>
+    <string name="plants_add_cd">Add %1$s to garden</string>
+
+    <!-- 05 Partner Recommendations -->
+    <string name="partners_eyebrow">CURATED MATCHES</string>
+    <string name="partners_title">Ready to bring\nyour garden to\nlife?</string>
+    <string name="partners_subtitle">Local craftspeople and nurseries\ntailored to your Pacific Northwest\nshade &amp; fern plan.</string>
+    <string name="partners_nearby_count">%1$d vetted partners nearby</string>
+    <string name="partners_skip">Skip for now</string>
+    <string name="partners_sec1_num">01</string>
+    <string name="partners_sec1_title">Garden Contractors</string>
+    <string name="partners_sec1_subtitle">Design-build studios for layout &amp; hardscaping</string>
+    <string name="partners_sec2_num">02</string>
+    <string name="partners_sec2_title">Plant Suppliers</string>
+    <string name="partners_sec2_subtitle">Local nurseries stocking your recommended species</string>
+    <string name="partners_view_profile">View Profile</string>
+    <string name="partners_contact">Contact</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_designer">Designer</string>
+    <string name="nav_plants">Plants</string>
+    <string name="nav_results">Results</string>
+    <string name="nav_partners">Partners</string>
+</resources>
