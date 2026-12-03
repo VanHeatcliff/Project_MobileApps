@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +76,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
+import com.example.mobileapp.ui.components.AppBottomBar
+import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCardUnselected
@@ -89,6 +93,7 @@ import com.example.mobileapp.ui.theme.RindawnSageLight
 fun GardenPreferencesRoute(
     onContinue: () -> Unit,
     onSkip: () -> Unit,
+    onTabSelected: (BottomTab) -> Unit = {},
     viewModel: GardenPreferencesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,10 +106,10 @@ fun GardenPreferencesRoute(
         onAtmosphereClick = viewModel::onAtmosphereClick,
         onMaintenanceClick = viewModel::onMaintenanceClick,
         onContinue = {
-            viewModel.savePreferences()
-            onContinue()
+            viewModel.savePreferences(onDone = onContinue)
         },
         onSkip = onSkip,
+        onTabSelected = onTabSelected,
     )
 }
 
@@ -119,25 +124,35 @@ fun GardenPreferencesScreen(
     onMaintenanceClick: (MaintenanceLevel) -> Unit,
     onContinue: () -> Unit,
     onSkip: () -> Unit,
+    onTabSelected: (BottomTab) -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(RindawnCream)
-            .imePadding()
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        EditorialIntroCard()
-
+    Scaffold(
+        containerColor = RindawnCream,
+        bottomBar = {
+            AppBottomBar(
+                selected = BottomTab.Designer,
+                onSelect = onTabSelected,
+            )
+        },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            EditorialIntroCard()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
             // 01. Garden Location
             PreferenceSection(
                 number = stringResource(R.string.pref_sec1_num),
@@ -470,6 +485,7 @@ fun GardenPreferencesScreen(
                 }
             }
         }
+    }
     }
 }
 

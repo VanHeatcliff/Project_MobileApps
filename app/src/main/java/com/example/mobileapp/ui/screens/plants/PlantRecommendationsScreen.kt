@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,7 +89,7 @@ fun PlantRecommendationsRoute(
         state = state,
         onCategorySelect = viewModel::onCategorySelect,
         onToggleAddPlant = viewModel::onToggleAddPlant,
-        onGenerateGarden = onGenerateGarden,
+        onGenerateGarden = { viewModel.onGenerateWithSelected(onGenerateGarden) },
         onTabSelected = onTabSelected,
     )
 }
@@ -319,14 +320,27 @@ private fun CuratedPlantCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Image(
-                    painter = painterResource(id = plant.imageRes),
-                    contentDescription = plant.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(width = 80.dp, height = 96.dp)
-                        .clip(RoundedCornerShape(18.dp)),
-                )
+                if (!plant.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = plant.imageUrl,
+                        contentDescription = plant.name,
+                        placeholder = painterResource(id = plant.imageRes),
+                        error = painterResource(id = plant.imageRes),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 80.dp, height = 96.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = plant.imageRes),
+                        contentDescription = plant.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 80.dp, height = 96.dp)
+                            .clip(RoundedCornerShape(18.dp)),
+                    )
+                }
 
                 Column(
                     modifier = Modifier

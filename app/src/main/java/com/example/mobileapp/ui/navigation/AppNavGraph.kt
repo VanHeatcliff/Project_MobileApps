@@ -10,6 +10,7 @@ import com.example.mobileapp.ui.screens.home.HomeRoute
 import com.example.mobileapp.ui.screens.partners.PartnerRecommendationsRoute
 import com.example.mobileapp.ui.screens.plants.PlantRecommendationsRoute
 import com.example.mobileapp.ui.screens.preferences.GardenPreferencesRoute
+import com.example.mobileapp.ui.screens.profile.ProfileRoute
 import com.example.mobileapp.ui.screens.register.RegisterRoute
 import com.example.mobileapp.ui.screens.results.GardenResultsRoute
 import com.example.mobileapp.ui.screens.signin.SignInRoute
@@ -24,13 +25,26 @@ object Routes {
     const val GARDEN_RESULTS = "garden_results"
     const val PLANT_RECOMMENDATIONS = "plant_recommendations"
     const val PARTNER_RECOMMENDATIONS = "partner_recommendations"
+    const val PROFILE = "profile"
 }
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
-    val goToHome: () -> Unit = {
-        navController.navigate(Routes.HOME) {
-            // Back from Home should exit the app, not return to onboarding/Sign In.
+    val navigateToTab: (BottomTab) -> Unit = { tab ->
+        val targetRoute = when (tab) {
+            BottomTab.Plants -> Routes.PLANT_RECOMMENDATIONS
+            BottomTab.History -> Routes.GARDEN_RESULTS
+            BottomTab.Designer -> Routes.GARDEN_PREFERENCES
+            BottomTab.Partners -> Routes.PARTNER_RECOMMENDATIONS
+            BottomTab.Profile -> Routes.PROFILE
+        }
+        navController.navigate(targetRoute) {
+            launchSingleTop = true
+        }
+    }
+
+    val enterMainApp: () -> Unit = {
+        navController.navigate(Routes.GARDEN_PREFERENCES) {
             popUpTo(Routes.WELCOME) { inclusive = true }
         }
     }
@@ -45,9 +59,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.SIGN_IN) {
             SignInRoute(
-                onSignedIn = {
-                    navController.navigate(Routes.GARDEN_PREFERENCES)
-                },
+                onSignedIn = enterMainApp,
                 onForgotPassword = { /* TODO: forgot-password screen (design pending) */ },
                 onCreateAccount = {
                     navController.navigate(Routes.REGISTER)
@@ -56,9 +68,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.REGISTER) {
             RegisterRoute(
-                onRegistered = {
-                    navController.navigate(Routes.GARDEN_PREFERENCES)
-                },
+                onRegistered = enterMainApp,
                 onSignInClick = {
                     navController.popBackStack()
                 },
@@ -66,22 +76,20 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.GARDEN_PREFERENCES) {
             GardenPreferencesRoute(
-                onContinue = goToHome,
-                onSkip = goToHome,
+                onContinue = {
+                    navController.navigate(Routes.HOME)
+                },
+                onSkip = {
+                    navController.navigate(Routes.HOME)
+                },
+                onTabSelected = navigateToTab,
             )
         }
         composable(Routes.HOME) {
             HomeRoute(
-                onTabSelected = { tab ->
-                    when (tab) {
-                        BottomTab.Results -> navController.navigate(Routes.GARDEN_RESULTS)
-                        BottomTab.Plants -> navController.navigate(Routes.PLANT_RECOMMENDATIONS)
-                        BottomTab.Partners -> navController.navigate(Routes.PARTNER_RECOMMENDATIONS)
-                        BottomTab.Designer -> Unit
-                    }
-                },
-                onSettingsClick = { /* TODO: settings screen (design pending) */ },
-                onProfileClick = { /* TODO: profile screen (design pending) */ },
+                onTabSelected = navigateToTab,
+                onSettingsClick = { navigateToTab(BottomTab.Profile) },
+                onProfileClick = { navigateToTab(BottomTab.Profile) },
                 onDesignGenerated = {
                     navController.navigate(Routes.GARDEN_RESULTS)
                 },
@@ -89,40 +97,20 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.GARDEN_RESULTS) {
             GardenResultsRoute(
-                onTabSelected = { tab ->
-                    when (tab) {
-                        BottomTab.Designer -> navController.popBackStack(Routes.HOME, inclusive = false)
-                        BottomTab.Plants -> navController.navigate(Routes.PLANT_RECOMMENDATIONS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Partners -> navController.navigate(Routes.PARTNER_RECOMMENDATIONS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Results -> Unit
+                onTabSelected = navigateToTab,
+                onRegenerate = {
+                    navController.navigate(Routes.HOME) {
+                        launchSingleTop = true
                     }
                 },
-                onRegenerate = {
-                    navController.popBackStack(Routes.HOME, inclusive = false)
-                },
                 onViewPlantDetails = {
-                    navController.navigate(Routes.PLANT_RECOMMENDATIONS)
+                    navigateToTab(BottomTab.Plants)
                 },
             )
         }
         composable(Routes.PLANT_RECOMMENDATIONS) {
             PlantRecommendationsRoute(
-                onTabSelected = { tab ->
-                    when (tab) {
-                        BottomTab.Designer -> navController.popBackStack(Routes.HOME, inclusive = false)
-                        BottomTab.Results -> navController.navigate(Routes.GARDEN_RESULTS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Partners -> navController.navigate(Routes.PARTNER_RECOMMENDATIONS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Plants -> Unit
-                    }
-                },
+                onTabSelected = navigateToTab,
                 onGenerateGarden = {
                     navController.navigate(Routes.GARDEN_RESULTS) {
                         launchSingleTop = true
@@ -132,20 +120,25 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(Routes.PARTNER_RECOMMENDATIONS) {
             PartnerRecommendationsRoute(
-                onTabSelected = { tab ->
-                    when (tab) {
-                        BottomTab.Designer -> navController.popBackStack(Routes.HOME, inclusive = false)
-                        BottomTab.Plants -> navController.navigate(Routes.PLANT_RECOMMENDATIONS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Results -> navController.navigate(Routes.GARDEN_RESULTS) {
-                            launchSingleTop = true
-                        }
-                        BottomTab.Partners -> Unit
-                    }
-                },
+                onTabSelected = navigateToTab,
                 onSkip = {
-                    navController.popBackStack(Routes.HOME, inclusive = false)
+                    navigateToTab(BottomTab.Designer)
+                },
+            )
+        }
+        composable(Routes.PROFILE) {
+            ProfileRoute(
+                onTabSelected = navigateToTab,
+                onEditPreferences = {
+                    navigateToTab(BottomTab.Designer)
+                },
+                onOpenHistory = {
+                    navigateToTab(BottomTab.History)
+                },
+                onSignedOut = {
+                    navController.navigate(Routes.SIGN_IN) {
+                        popUpTo(0) { inclusive = true }
+                    }
                 },
             )
         }

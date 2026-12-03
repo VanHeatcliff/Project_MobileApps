@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
@@ -60,6 +61,7 @@ fun RegisterRoute(
     viewModel: RegisterViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     RegisterScreen(
         state = state,
         onNameChange = viewModel::onNameChange,
@@ -67,8 +69,8 @@ fun RegisterRoute(
         onPasswordChange = viewModel::onPasswordChange,
         onConfirmPasswordChange = viewModel::onConfirmPasswordChange,
         onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
-        onSubmit = { if (viewModel.submit()) onRegistered() },
-        onGoogleSignIn = { if (viewModel.submitGoogleSignIn()) onRegistered() },
+        onSubmit = { viewModel.submit(onRegistered) },
+        onGoogleSignIn = { viewModel.submitGoogleSignIn(context, onRegistered) },
         onSignInClick = onSignInClick,
     )
 }
@@ -242,9 +244,10 @@ fun RegisterScreen(
                 )
             }
 
-            if (state.errorMessage != null) {
+            val errorText = state.errorMessage?.let { stringResource(it) } ?: state.serverError
+            if (errorText != null) {
                 Text(
-                    text = stringResource(state.errorMessage),
+                    text = errorText,
                     color = MaterialTheme.colorScheme.error,
                     fontFamily = Poppins,
                     fontSize = 12.sp,

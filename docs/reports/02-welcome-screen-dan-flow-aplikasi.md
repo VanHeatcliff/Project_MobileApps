@@ -49,7 +49,14 @@
 | Partner Recommendations Screen & VM | `ui/screens/partners/PartnerRecommendationsScreen.kt`, `PartnerRecommendationsViewModel.kt` | Membuat halaman **Partner Recommendations** (`Ready to bring your garden to life?`): header hijau (`#507B57`, bottom-end `44dp`) dengan badge `"4 vetted partners nearby"` dan tombol `"Skip for now"`, bagian **01 Garden Contractors** (`Verdant Landscapes Studio`, `Cedar & Stone Design` dengan foto, rating bintang, lokasi, deskripsi, tombol `View Profile` & `Contact`), bagian **02 Plant Suppliers** (`Moss & Meadow Nursery`, `Willamette Native Flora` dengan badge stok, rating, dan tombol `View Profile` & `Contact`), serta `AppBottomBar` dengan tab **Partners** aktif. |
 | Aset Partners | `res/drawable-nodpi/` | `partner_verdant.png`, `partner_cedar.png`, `partner_moss_meadow.png`, `partner_willamette.png`. |
 
-### G. Tema, String & Navigasi
+### G. Floating Pill Bottom Navbar & Profile Screen
+| Komponen / Area | File | Perubahan yang Dilakukan |
+|---|---|---|
+| Floating Bottom Navbar | `ui/components/AppBottomBar.kt` | Mengubah bottom bar menjadi floating pill gelap (`#1E2920`, sudut membulat `26dp`, shadow `10dp`) dengan tombol lingkaran menonjol di tengah untuk **Designer** (`#507B57` / `#E7ECB7` saat aktif). Urutan 5 tab dari kiri ke kanan: **Plants**, **History** (sebelumnya *Results*), **Designer** (tengah), **Partners**, **Profile**. |
+| Profile Screen & VM | `ui/screens/profile/ProfileScreen.kt`, `ProfileViewModel.kt` | Membuat halaman **Profile** bertema Rindawn (header `#507B57`, avatar, ringkasan stat `Saved Designs / My Plants / AI Tokens`, kartu edit `Garden Preferences`, menu `Design History`, toggle `Care Reminders`, `Help & Support`, dan tombol `Sign Out`). |
+| Alur Tab Designer | `ui/navigation/AppNavGraph.kt`, `GardenPreferencesScreen.kt`, `HomeScreen.kt` | Mengetuk tombol **Designer** di tengah navbar membuka `Routes.GARDEN_PREFERENCES` terlebih dahulu, lalu tombol **Continue** / **Skip optional questions** melanjutkan ke `Routes.HOME` (AI Garden Designer). Di `HomeScreen`, navbar otomatis disembunyikan saat keyboard muncul agar form input tetap nyaman. |
+
+### H. Tema, String & Navigasi
 | Komponen / Area | File | Perubahan yang Dilakukan |
 |---|---|---|
 | Warna Tema | `ui/theme/Color.kt` | Menambahkan palet warna Rindawn (`RindawnGreen`, `RindawnCream`, `RindawnInk`, `RindawnInkSecondary`, `RindawnSageLight`, `RindawnCardUnselected`, `RindawnCustomSizeBg`, dll.). |

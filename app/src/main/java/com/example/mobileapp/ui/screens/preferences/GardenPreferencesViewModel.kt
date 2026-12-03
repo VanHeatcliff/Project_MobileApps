@@ -1,11 +1,15 @@
 package com.example.mobileapp.ui.screens.preferences
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mobileapp.data.remote.dto.GardenProfileDto
+import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class GardenLocation(val apiValue: String) {
@@ -46,10 +50,13 @@ data class GardenPreferencesUiState(
     val sunlight: SunlightLevel? = SunlightLevel.FULL_SUN,
     val atmosphere: GardenAtmosphere? = GardenAtmosphere.MINIMALIST,
     val maintenance: MaintenanceLevel? = MaintenanceLevel.LOW,
+    val isSaving: Boolean = false,
 )
 
 @HiltViewModel
-class GardenPreferencesViewModel @Inject constructor() : ViewModel() {
+class GardenPreferencesViewModel @Inject constructor(
+    private val repository: RindawnRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GardenPreferencesUiState())
     val uiState: StateFlow<GardenPreferencesUiState> = _uiState.asStateFlow()
@@ -78,7 +85,23 @@ class GardenPreferencesViewModel @Inject constructor() : ViewModel() {
         it.copy(maintenance = if (it.maintenance == value) null else value)
     }
 
-    fun savePreferences() {
-        // TODO: persist garden profile preferences to backend/local repository once API is ready.
+    fun savePreferences(onDone: () -> Unit = {}) {
+        val state = _uiState.value
+        val dto = GardenProfileDto(
+            location = state.location?.apiValue,
+            size = state.size?.apiValue,
+            customSizeText = if (state.size == GardenSize.CUSTOM) state.customSizeText.ifBlank { null } else null,
+            sunlight = state.sunlight?.apiValue,
+            atmosphere = state.atmosphere?.apiValue,
+            maintenance = state.maintenance?.apiValue,
+        )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
+            if (repository.isLoggedIn) {
+                repository.saveGardenProfile(dto)
+            }
+            _uiState.update { it.copy(isSaving = false) }
+            onDone()
+        }
     }
 }

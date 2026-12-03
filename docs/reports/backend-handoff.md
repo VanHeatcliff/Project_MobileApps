@@ -9,7 +9,7 @@ Dokumen ini merangkum kebutuhan API, struktur data, dan titik integrasi dari sis
 - Networking layer sudah disiapkan menggunakan **Retrofit + OkHttp + Kotlinx Serialization** (`app/build.gradle.kts`, `core/network/NetworkModule.kt`).
 - `BuildConfig.LLM_BASE_URL` saat ini masih placeholder (`https://api.example.com/`).
 - `data/remote/api/LlmApiService.kt` masih kosong dan siap diisi interface endpoint setelah kontrak API disepakati.
-- Semua data di UI saat ini masih bersifat **lokal / dummy** (`SignInViewModel.kt` dan `HomeViewModel.kt`).
+- Semua data di UI saat ini masih bersifat **lokal / dummy** (`SignInViewModel`, `RegisterViewModel`, `GardenPreferencesViewModel`, `HomeViewModel`, `GardenResultsViewModel`, `PlantRecommendationsViewModel`, `PartnerRecommendationsViewModel`, dan `ProfileViewModel`).
 
 ---
 
@@ -173,6 +173,15 @@ Di halaman **AI Garden Designer**, pengguna menuliskan narasi bebas tentang tama
     ```
   - **Endpoint Simpan Desain (`Save to My Garden`):**
     - `POST /api/v1/gardens/{designId}/save` (atau `DELETE` untuk batal simpan) dengan header `Authorization: Bearer <accessToken>`.
+  - **Endpoint Riwayat Desain (Tab `History` / `GardenResultsScreen`):**
+    - `GET /api/v1/gardens/history` (Header: `Authorization: Bearer <accessToken>`) — mengembalikan daftar desain yang pernah dibuat/disimpan user untuk ditampilkan pada tab **History**.
+  - **Response jika kuota habis (`429 Too Many Requests` / `403 Forbidden`):**
+    ```json
+    {
+      "code": "QUOTA_EXCEEDED",
+      "message": "Token AI Anda sudah habis."
+    }
+    ```
 
 ---
 
@@ -238,13 +247,29 @@ Halaman **Partner Recommendations** menampilkan kontraktor taman dan supplier ta
     }
     ```
 - **`POST /api/v1/partners/{partnerId}/contact`** (opsional, atau deep link WhatsApp/email dari profil partner).
-  - **Response jika kuota habis (`429 Too Many Requests` / `403 Forbidden`):**
+
+---
+
+### G. Profile & Pengaturan Akun (`ProfileScreen`)
+Halaman **Profile** (tab paling kanan di floating navbar) menampilkan ringkasan akun, statistik taman, ringkasan `Garden Preferences`, toggle **Care Reminders**, serta tombol **Sign Out**.
+
+**Kebutuhan Endpoint:**
+- **`GET /api/v1/users/me/profile`** (Header: `Authorization: Bearer <accessToken>`)
+  - **Response (`200 OK`):**
     ```json
     {
-      "code": "QUOTA_EXCEEDED",
-      "message": "Token AI Anda sudah habis."
+      "fullName": "Alex Rivera",
+      "email": "alex.rivera@rindawn.app",
+      "savedDesignsCount": 3,
+      "myPlantsCount": 8,
+      "aiTokensLeft": 12,
+      "profileTags": ["Indoor", "Medium", "Full Sun", "Minimalist"],
+      "careRemindersEnabled": true
     }
     ```
+- **`PATCH /api/v1/users/me/settings`** (Header: `Authorization: Bearer <accessToken>`)
+  - **Request Body:** `{ "careRemindersEnabled": true }`
+- **`POST /api/v1/auth/logout`** (Header: `Authorization: Bearer <accessToken>`) — mencabut session/refresh token saat user menekan **Sign Out**.
 
 ---
 
@@ -253,5 +278,6 @@ Halaman **Partner Recommendations** menampilkan kontraktor taman dan supplier ta
 1. **Welcome Screen (`00 Welcome Screen`) tidak membutuhkan API**, murni halaman onboarding statis sebelum masuk ke alur login.
 2. **Keamanan API Key LLM**: API key penyedia LLM (Gemini/OpenAI/dll.) sebaiknya disimpan dan dipanggil **di sisi server Back End**, bukan langsung dari aplikasi Android, agar kuota harian per-user bisa dikontrol aman dan API key tidak terekspos di APK.
 3. **Konsistensi Format Error**: Mohon gunakan struktur JSON error yang seragam (`code` dan `message` dalam Bahasa Indonesia atau kode standar yang bisa dipetakan ke string resource Android).
-4. **Fitur Berikutnya (Belum Ada Desain UI)**:
-   - Tab **Tanaman**, **Jadwal**, **Jurnal**, serta halaman **Pengaturan** dan **Profil** sudah ada di navigasi UI tetapi belum memiliki screen/endpoint. Tim BE dapat menyiapkan skema database awal untuk entitas `User`, `GardenDesign`, `Plant`, `Schedule`, dan `JournalEntry`.
+4. **Cakupan Navigasi 5 Tab Saat Ini**:
+   - Seluruh 5 tab utama pada floating navbar (**Plants**, **History**, **Designer**, **Partners**, **Profile**) beserta alur auth (**Welcome**, **Sign In**, **Register**, **Google OAuth**) dan **Garden Preferences** sudah memiliki UI lengkap di Android.
+   - Halaman turunan yang masih menunggu desain/endpoint lanjutan: **Forgot Password**, detail profil/kontak partner, dan **Help & Support**.

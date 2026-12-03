@@ -1,0 +1,8 @@
+.env
+.gradle/
+build/
+.kotlin/
+storage/
+!storage/.gitkeep
+*.log
+.idea/
