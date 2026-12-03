@@ -18,10 +18,19 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // API key is read from ~/.gradle/gradle.properties (outside the repo), never hardcoded.
+        // Base URL backend Ktor. Default 10.0.2.2 = localhost laptop dari Android Emulator.
+        // Untuk HP fisik, tambahkan API_BASE_URL=http://<IP-LAPTOP>:8080/ di gradle.properties.
+        val apiBaseUrl = project.findProperty("API_BASE_URL")?.toString() ?: "http://10.0.2.2:8080/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+
+        // Web Client ID OAuth 2.0 dari Google Cloud Console (harus SAMA dengan GOOGLE_CLIENT_ID di backend/.env).
+        val googleWebClientId = project.findProperty("GOOGLE_WEB_CLIENT_ID")?.toString() ?: ""
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
+
+        // Gemini API key TIDAK disimpan di Android — lihat backend/.env (GEMINI_API_KEY).
         val llmApiKey = project.findProperty("LLM_API_KEY")?.toString() ?: ""
         buildConfigField("String", "LLM_API_KEY", "\"$llmApiKey\"")
-        buildConfigField("String", "LLM_BASE_URL", "\"https://api.example.com/\"")
+        buildConfigField("String", "LLM_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
@@ -71,6 +80,9 @@ dependencies {
     implementation(libs.mlkit.text.recognition)
 
     implementation(libs.coil.compose)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.google.id)
 
     testImplementation(libs.junit)
 }

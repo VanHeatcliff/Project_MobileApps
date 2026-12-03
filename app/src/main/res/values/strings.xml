@@ -194,9 +194,29 @@
     <string name="partners_view_profile">View Profile</string>
     <string name="partners_contact">Contact</string>
 
+    <!-- 06 Profile -->
+    <string name="profile_eyebrow">YOUR ACCOUNT</string>
+    <string name="profile_title">Garden Profile</string>
+    <string name="profile_default_name">Alex Rivera</string>
+    <string name="profile_default_email">alex.rivera@rindawn.app</string>
+    <string name="profile_stat_designs">Saved Designs</string>
+    <string name="profile_stat_plants">My Plants</string>
+    <string name="profile_stat_tokens">AI Tokens</string>
+    <string name="profile_section_garden">Garden Preferences</string>
+    <string name="profile_edit_preferences">Edit garden profile</string>
+    <string name="profile_edit_preferences_desc">Location, size, sunlight &amp; mood</string>
+    <string name="profile_section_account">Account &amp; App</string>
+    <string name="profile_notifications">Care Reminders</string>
+    <string name="profile_notifications_desc">Watering &amp; seasonal plant alerts</string>
+    <string name="profile_saved_history">Design History</string>
+    <string name="profile_saved_history_desc">View your past AI garden plans</string>
+    <string name="profile_help">Help &amp; Support</string>
+    <string name="profile_sign_out">Sign Out</string>
+
     <!-- Bottom navigation -->
-    <string name="nav_designer">Designer</string>
     <string name="nav_plants">Plants</string>
-    <string name="nav_results">Results</string>
+    <string name="nav_history">History</string>
+    <string name="nav_designer">Designer</string>
     <string name="nav_partners">Partners</string>
+    <string name="nav_profile">Profile</string>
 </resources>

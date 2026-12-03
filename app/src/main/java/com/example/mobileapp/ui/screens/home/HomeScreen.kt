@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
+import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
@@ -98,9 +100,9 @@ fun HomeRoute(
         },
         onPhotoClick = { /* TODO: open camera/gallery for ML Kit plant/space analysis */ },
         onGenerateClick = {
-            viewModel.onGenerateClick()
-            onDesignGenerated()
+            viewModel.onGenerateClick(onGenerated = onDesignGenerated)
         },
+        onTabSelected = onTabSelected,
     )
 }
 
@@ -112,12 +114,15 @@ fun HomeScreen(
     onMoodClick: (GardenMood) -> Unit,
     onPhotoClick: () -> Unit,
     onGenerateClick: () -> Unit,
+    onTabSelected: (BottomTab) -> Unit = {},
 ) {
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(RindawnCream)
-            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+            .windowInsetsPadding(WindowInsets.ime),
     ) {
         val isCompactWidth = maxWidth < 360.dp
 
@@ -203,6 +208,13 @@ fun HomeScreen(
                     onValueChange = onDescriptionChange,
                     onPhotoClick = onPhotoClick,
                     onSendClick = onGenerateClick,
+                )
+            }
+
+            if (!isImeVisible) {
+                AppBottomBar(
+                    selected = BottomTab.Designer,
+                    onSelect = onTabSelected,
                 )
             }
         }

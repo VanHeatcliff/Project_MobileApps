@@ -42,7 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,11 +80,17 @@ fun PartnerRecommendationsRoute(
     viewModel: PartnerRecommendationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     PartnerRecommendationsScreen(
         state = state,
         onSkip = onSkip,
         onViewProfile = onViewProfile,
-        onContact = onContact,
+        onContact = { partnerId ->
+            viewModel.onContactPartner(partnerId) { url ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+            onContact(partnerId)
+        },
         onTabSelected = onTabSelected,
     )
 }
@@ -344,12 +354,23 @@ private fun ContractorCard(
                     .height(160.dp)
                     .clip(RoundedCornerShape(20.dp)),
             ) {
-                Image(
-                    painter = painterResource(id = contractor.imageRes),
-                    contentDescription = contractor.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (!contractor.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = contractor.imageUrl,
+                        contentDescription = contractor.name,
+                        placeholder = painterResource(id = contractor.imageRes),
+                        error = painterResource(id = contractor.imageRes),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = contractor.imageRes),
+                        contentDescription = contractor.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 Surface(
                     color = RindawnCream.copy(alpha = 0.90f),
                     shape = CircleShape,
@@ -463,14 +484,27 @@ private fun SupplierCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Image(
-                    painter = painterResource(id = supplier.imageRes),
-                    contentDescription = supplier.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(RoundedCornerShape(14.dp)),
-                )
+                if (!supplier.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = supplier.imageUrl,
+                        contentDescription = supplier.name,
+                        placeholder = painterResource(id = supplier.imageRes),
+                        error = painterResource(id = supplier.imageRes),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = supplier.imageRes),
+                        contentDescription = supplier.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                }
 
                 Column(
                     modifier = Modifier.weight(1f),

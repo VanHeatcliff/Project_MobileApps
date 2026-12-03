@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,7 +108,7 @@ fun GardenResultsScreen(
         containerColor = RindawnCream,
         bottomBar = {
             AppBottomBar(
-                selected = BottomTab.Results,
+                selected = BottomTab.History,
                 onSelect = onTabSelected,
             )
         },
@@ -136,12 +137,23 @@ fun GardenResultsScreen(
                             .fillMaxWidth()
                             .height(256.dp),
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.design_result_hero),
-                            contentDescription = state.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        if (!state.heroImageUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = state.heroImageUrl,
+                                contentDescription = state.title,
+                                placeholder = painterResource(id = R.drawable.design_result_hero),
+                                error = painterResource(id = R.drawable.design_result_hero),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.design_result_hero),
+                                contentDescription = state.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -434,14 +446,27 @@ private fun IncludedPlantCard(plant: RecommendedPlantUi) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Image(
-                painter = painterResource(id = plant.imageRes),
-                contentDescription = plant.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
+            if (!plant.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = plant.imageUrl,
+                    contentDescription = plant.name,
+                    placeholder = painterResource(id = plant.imageRes),
+                    error = painterResource(id = plant.imageRes),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = plant.imageRes),
+                    contentDescription = plant.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            }
 
             Column(
                 modifier = Modifier

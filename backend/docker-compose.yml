@@ -1,0 +1,18 @@
+# Opsional: jalankan PostgreSQL lewat Docker (`docker compose up -d`).
+# Jika tidak memakai Docker, install PostgreSQL 16 biasa lalu buat database & user yang sama.
+services:
+  postgres:
+    image: postgres:16
+    container_name: rindawn-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rindawn
+      POSTGRES_USER: rindawn
+      POSTGRES_PASSWORD: rindawn
+    ports:
+      - "5432:5432"
+    volumes:
+      - rindawn_pg:/var/lib/postgresql/data
+
+volumes:
+  rindawn_pg:

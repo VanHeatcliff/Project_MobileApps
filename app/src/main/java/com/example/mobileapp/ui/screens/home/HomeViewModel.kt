@@ -1,11 +1,14 @@
 package com.example.mobileapp.ui.screens.home
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 const val DESCRIPTION_MAX_LENGTH = 300
@@ -13,39 +16,72 @@ const val DESCRIPTION_MAX_LENGTH = 300
 data class HomeUiState(
     val description: String = "",
     val selectedMood: GardenMood? = null,
-    // Placeholder token count until the backend provides the real quota.
     val quotaRemaining: Int = 12,
     val quotaTotal: Int = 12,
+    val isGenerating: Boolean = false,
+    val errorMessage: String? = null,
 ) {
-    val canGenerate: Boolean get() = description.isNotBlank() && quotaRemaining > 0
+    val canGenerate: Boolean get() = description.isNotBlank() && quotaRemaining > 0 && !isGenerating
 }
 
 @HiltViewModel
-class HomeViewModel @Inject constructor() : ViewModel() {
+class HomeViewModel @Inject constructor(
+    private val repository: RindawnRepository,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    fun onDescriptionChange(value: String) =
-        _uiState.update { it.copy(description = value.take(DESCRIPTION_MAX_LENGTH)) }
+    init {
+        viewModelScope.launch {
+            repository.quota.collect { q ->
+                if (q != null) {
+                    _uiState.update { it.copy(quotaRemaining = q.quotaRemaining, quotaTotal = q.quotaTotal) }
+                }
+            }
+        }
+        if (repository.isLoggedIn) {
+            viewModelScope.launch { repository.refreshQuota() }
+        }
+    }
 
-    /**
-     * Toggles the selected mood and optionally pre-fills the narrative input
-     * when tapped, matching the "Tap to fill" cue in the UI.
-     */
+    fun onDescriptionChange(value: String) =
+        _uiState.update { it.copy(description = value.take(DESCRIPTION_MAX_LENGTH), errorMessage = null) }
+
     fun onMoodClick(mood: GardenMood, starterPrompt: String) =
         _uiState.update { current ->
             val isDeselecting = current.selectedMood == mood
             current.copy(
                 selectedMood = if (isDeselecting) null else mood,
                 description = if (!isDeselecting) starterPrompt.take(DESCRIPTION_MAX_LENGTH) else current.description,
+                errorMessage = null,
             )
         }
 
-    fun onGenerateClick() {
-        // TODO:
-        // 1. Run ML Kit to extract key structured points from user's narrative (and optional photo)
-        //    as plant-matching guidance.
-        // 2. Send extracted key points + narrative + mood to the backend / LLM recommendation API.
+    /**
+     * 1. Ekstraksi key points on-device (TFLite / rules) dilakukan di [RindawnRepository.generateGarden].
+     * 2. Kirim narasi + mood + key points ke `POST /api/v1/gardens/generate` (Ktor + Gemini API).
+     * 3. Jika belum login / server offline, tetap lanjut ke hasil agar preview UI tetap bisa diuji.
+     */
+    fun onGenerateClick(imageBase64: String? = null, onGenerated: () -> Unit) {
+        val state = _uiState.value
+        if (!state.canGenerate) return
+        if (!repository.isLoggedIn) {
+            onGenerated()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGenerating = true, errorMessage = null) }
+            repository.generateGarden(
+                description = state.description.trim(),
+                mood = state.selectedMood?.apiValue,
+                imageBase64 = imageBase64,
+            ).onSuccess {
+                _uiState.update { it.copy(isGenerating = false) }
+                onGenerated()
+            }.onFailure { err ->
+                _uiState.update { it.copy(isGenerating = false, errorMessage = err.message ?: "Gagal membuat desain taman.") }
+            }
+        }
     }
 }
