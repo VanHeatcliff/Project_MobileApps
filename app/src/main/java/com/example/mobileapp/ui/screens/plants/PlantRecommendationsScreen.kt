@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.components.GeneratingGardenOverlay
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnAddIconDark
@@ -102,15 +103,16 @@ fun PlantRecommendationsScreen(
     onGenerateGarden: () -> Unit,
     onTabSelected: (BottomTab) -> Unit,
 ) {
-    Scaffold(
-        containerColor = RindawnCream,
-        bottomBar = {
-            AppBottomBar(
-                selected = BottomTab.Plants,
-                onSelect = onTabSelected,
-            )
-        },
-    ) { innerPadding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = RindawnCream,
+            bottomBar = {
+                AppBottomBar(
+                    selected = BottomTab.Plants,
+                    onSelect = onTabSelected,
+                )
+            },
+        ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -119,7 +121,7 @@ fun PlantRecommendationsScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PlantsHeroHeader()
+            PlantsHeroHeader(profileSummary = state.profileSummary)
 
             Column(
                 modifier = Modifier
@@ -139,6 +141,7 @@ fun PlantRecommendationsScreen(
                     PlantCategory.entries.forEach { category ->
                         FilterCountTab(
                             category = category,
+                            count = state.countFor(category),
                             selected = state.selectedCategory == category,
                             onClick = { onCategorySelect(category) },
                         )
@@ -186,11 +189,17 @@ fun PlantRecommendationsScreen(
                 }
             }
         }
+        }
+        if (state.isGenerating) {
+            GeneratingGardenOverlay()
+        }
     }
 }
 
 @Composable
-private fun PlantsHeroHeader() {
+private fun PlantsHeroHeader(
+    profileSummary: String,
+) {
     Surface(
         color = RindawnGreen,
         shape = RoundedCornerShape(bottomEnd = 44.dp),
@@ -240,7 +249,7 @@ private fun PlantsHeroHeader() {
                     letterSpacing = (-0.015).em,
                 )
                 Text(
-                    text = stringResource(R.string.plants_subtitle),
+                    text = profileSummary.ifBlank { stringResource(R.string.plants_subtitle) },
                     color = RindawnHeadline,
                     fontFamily = Poppins,
                     fontWeight = FontWeight.Normal,
@@ -257,6 +266,7 @@ private fun PlantsHeroHeader() {
 @Composable
 private fun FilterCountTab(
     category: PlantCategory,
+    count: Int,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -278,7 +288,7 @@ private fun FilterCountTab(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = category.displayCount.toString(),
+                text = count.toString(),
                 color = if (selected) RindawnCream else RindawnInkSecondary,
                 fontFamily = Poppins,
                 fontWeight = FontWeight.Medium,
@@ -349,7 +359,7 @@ private fun CuratedPlantCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "${plant.matchPercent}% MATCH",
+                        text = "${plant.matchPercent}% COCOK",
                         color = RindawnCardBodyLight,
                         fontFamily = Poppins,
                         fontWeight = FontWeight.Medium,

@@ -18,9 +18,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // Base URL backend Ktor. Default 10.0.2.2 = localhost laptop dari Android Emulator.
-        // Untuk HP fisik, tambahkan API_BASE_URL=http://<IP-LAPTOP>:8080/ di gradle.properties.
-        val apiBaseUrl = project.findProperty("API_BASE_URL")?.toString() ?: "http://10.0.2.2:8080/"
+        // Base URL backend Ktor. Default 127.0.0.1 + adb reverse otomatis (jalan di HP fisik & Emulator di Wi-Fi mana pun).
+        val apiBaseUrl = project.findProperty("API_BASE_URL")?.toString() ?: "http://127.0.0.1:8080/"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
 
         // Web Client ID OAuth 2.0 dari Google Cloud Console (harus SAMA dengan GOOGLE_CLIENT_ID di backend/.env).
@@ -85,5 +84,30 @@ dependencies {
     implementation(libs.google.id)
 
     testImplementation(libs.junit)
+}
+
+// Otomatis jalankan `adb reverse tcp:8080 tcp:8080` untuk semua device/emulator yang tersambung
+// setiap kali tombol Run (assembleDebug / installDebug) dijalankan di Android Studio.
+val setupAdbReverse by tasks.registering {
+    doLast {
+        val adbFile = File(android.sdkDirectory, "platform-tools/adb" + if (System.getProperty("os.name").lowercase().contains("win")) ".exe" else "")
+        if (!adbFile.exists()) return@doLast
+        runCatching {
+            val proc = ProcessBuilder(adbFile.absolutePath, "devices").redirectErrorStream(true).start()
+            val lines = proc.inputStream.bufferedReader().readLines()
+            proc.waitFor()
+            lines.drop(1).map { it.trim() }.filter { it.endsWith("\tdevice") || it.contains(" device") }.forEach { line ->
+                val serial = line.split(Regex("\\s+")).firstOrNull() ?: return@forEach
+                ProcessBuilder(adbFile.absolutePath, "-s", serial, "reverse", "tcp:8080", "tcp:8080")
+                    .redirectErrorStream(true).start().waitFor()
+            }
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "preDebugBuild" || name == "installDebug") {
+        finalizedBy(setupAdbReverse)
+    }
 }
 

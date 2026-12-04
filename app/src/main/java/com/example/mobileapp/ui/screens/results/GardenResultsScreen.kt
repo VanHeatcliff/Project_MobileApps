@@ -37,8 +37,11 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -55,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +93,7 @@ fun GardenResultsRoute(
     GardenResultsScreen(
         state = state,
         onToggleSave = viewModel::onToggleSave,
+        onSelectHistoryDesign = viewModel::onSelectHistoryDesign,
         onRegenerate = onRegenerate,
         onViewPlantDetails = onViewPlantDetails,
         onTabSelected = onTabSelected,
@@ -100,6 +105,7 @@ fun GardenResultsRoute(
 fun GardenResultsScreen(
     state: GardenResultsUiState,
     onToggleSave: () -> Unit,
+    onSelectHistoryDesign: (String) -> Unit = {},
     onRegenerate: () -> Unit,
     onViewPlantDetails: () -> Unit,
     onTabSelected: (BottomTab) -> Unit,
@@ -138,14 +144,58 @@ fun GardenResultsScreen(
                             .height(256.dp),
                     ) {
                         if (!state.heroImageUrl.isNullOrBlank()) {
-                            AsyncImage(
+                            SubcomposeAsyncImage(
                                 model = state.heroImageUrl,
                                 contentDescription = state.title,
-                                placeholder = painterResource(id = R.drawable.design_result_hero),
-                                error = painterResource(id = R.drawable.design_result_hero),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
+                                loading = {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(RindawnGreen),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = RindawnHeadline,
+                                                strokeWidth = 3.dp,
+                                                modifier = Modifier.size(32.dp),
+                                            )
+                                            Text(
+                                                text = "Memuat foto taman AI...",
+                                                color = RindawnCream,
+                                                fontFamily = Poppins,
+                                                fontSize = 12.sp,
+                                            )
+                                        }
+                                    }
+                                },
+                                error = {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.design_result_hero),
+                                        contentDescription = state.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                },
                             )
+                        } else if (state.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(RindawnGreen),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = RindawnHeadline,
+                                    strokeWidth = 3.dp,
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            }
                         } else {
                             Image(
                                 painter = painterResource(id = R.drawable.design_result_hero),
@@ -392,6 +442,86 @@ fun GardenResultsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     state.plants.forEach { plant ->
                         IncludedPlantCard(plant = plant)
+                    }
+                }
+
+                if (state.savedHistory.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "RIWAYAT TERSIMPAN",
+                            color = RindawnGreen,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.04.em,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            state.savedHistory.forEach { item ->
+                                val isCurrent = item.designId == state.designId
+                                Surface(
+                                    color = if (isCurrent) RindawnGreen else RindawnPlantCard,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .width(156.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { onSelectHistoryDesign(item.designId) },
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (!item.heroImageUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = item.heroImageUrl,
+                                                contentDescription = item.title,
+                                                placeholder = painterResource(id = R.drawable.design_result_hero),
+                                                error = painterResource(id = R.drawable.design_result_hero),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(76.dp)
+                                                    .clip(RoundedCornerShape(10.dp)),
+                                            )
+                                        } else {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.design_result_hero),
+                                                contentDescription = item.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(76.dp)
+                                                    .clip(RoundedCornerShape(10.dp)),
+                                            )
+                                        }
+                                        Text(
+                                            text = item.title.replace("\n", " "),
+                                            color = if (isCurrent) RindawnHeadline else RindawnInk,
+                                            fontFamily = Poppins,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = item.styleTag,
+                                            color = if (isCurrent) RindawnSageLight else RindawnInkSecondary,
+                                            fontFamily = Poppins,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

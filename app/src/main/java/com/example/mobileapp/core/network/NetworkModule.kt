@@ -37,7 +37,7 @@ object NetworkModule {
             .addInterceptor(authInterceptor)
             .addInterceptor(logging)
             .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS) // generate gambar Gemini bisa memakan 10-30 detik
+            .readTimeout(90, TimeUnit.SECONDS) // generate gambar Gemini bisa memakan 15-45 detik
             .writeTimeout(30, TimeUnit.SECONDS)
             .build()
     }

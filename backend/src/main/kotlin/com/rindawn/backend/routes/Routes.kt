@@ -37,7 +37,11 @@ import java.io.File
 import java.util.UUID
 
 @Serializable
-private data class HealthResponse(val status: String, val geminiEnabled: Boolean)
+private data class HealthResponse(
+    val status: String,
+    val imageProvider: String,
+    val imageEnabled: Boolean,
+)
 
 fun Application.configureRouting(
     config: AppConfig,
@@ -52,7 +56,7 @@ fun Application.configureRouting(
     routing {
         // Healthcheck (publik)
         get("/health") {
-            call.respond(HealthResponse("ok", config.gemini.isEnabled))
+            call.respond(HealthResponse("ok", config.imageProvider, config.isImageGenerationEnabled))
         }
 
         // Static files: gambar hasil Gemini, upload user, dan gambar dataset

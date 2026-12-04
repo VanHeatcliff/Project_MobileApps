@@ -13,7 +13,9 @@ data class AppConfig(
     val db: DbConfig,
     val jwt: JwtConfig,
     val googleClientId: String,
-    val gemini: GeminiConfig,
+    val imageProvider: String,
+    val cloudflare: CloudflareConfig,
+    val huggingFace: HuggingFaceConfig,
     val aiDailyQuota: Int,
     val timezone: ZoneId,
     val datasetDir: String,
@@ -30,9 +32,28 @@ data class AppConfig(
         val refreshTtlDays: Long,
     )
 
-    data class GeminiConfig(val apiKey: String, val imageModel: String, val baseUrl: String) {
-        val isEnabled: Boolean get() = apiKey.isNotBlank()
+    data class CloudflareConfig(
+        val accountId: String,
+        val apiToken: String,
+        val imageModel: String,
+        val steps: Int,
+    ) {
+        val isEnabled: Boolean get() = accountId.isNotBlank() && apiToken.isNotBlank()
     }
+
+    data class HuggingFaceConfig(
+        val apiToken: String,
+        val imageModel: String,
+        val baseUrl: String,
+    ) {
+        val isEnabled: Boolean get() = apiToken.isNotBlank()
+    }
+
+    val isImageGenerationEnabled: Boolean
+        get() = when (imageProvider) {
+            "huggingface" -> huggingFace.isEnabled
+            else -> cloudflare.isEnabled
+        }
 
     companion object {
         fun load(): AppConfig {
@@ -51,7 +72,7 @@ data class AppConfig(
 
             return AppConfig(
                 port = get("PORT", "8080").toInt(),
-                publicBaseUrl = get("PUBLIC_BASE_URL", "http://10.0.2.2:8080").trimEnd('/'),
+                publicBaseUrl = get("PUBLIC_BASE_URL", "http://127.0.0.1:8080").trimEnd('/'),
                 db = DbConfig(
                     url = get("DB_URL", "jdbc:postgresql://localhost:5432/rindawn"),
                     user = get("DB_USER", "rindawn"),
@@ -66,10 +87,17 @@ data class AppConfig(
                     refreshTtlDays = get("JWT_REFRESH_TTL_DAYS", "30").toLong(),
                 ),
                 googleClientId = get("GOOGLE_CLIENT_ID", ""),
-                gemini = GeminiConfig(
-                    apiKey = get("GEMINI_API_KEY", ""),
-                    imageModel = get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image"),
-                    baseUrl = get("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").trimEnd('/'),
+                imageProvider = get("IMAGE_PROVIDER", "cloudflare").lowercase(),
+                cloudflare = CloudflareConfig(
+                    accountId = get("CF_ACCOUNT_ID", ""),
+                    apiToken = get("CF_API_TOKEN", ""),
+                    imageModel = get("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell"),
+                    steps = get("CF_IMAGE_STEPS", "4").toInt().coerceIn(1, 8),
+                ),
+                huggingFace = HuggingFaceConfig(
+                    apiToken = get("HF_API_TOKEN", ""),
+                    imageModel = get("HF_IMAGE_MODEL", "black-forest-labs/FLUX.1-schnell"),
+                    baseUrl = get("HF_BASE_URL", "https://router.huggingface.co/hf-inference/models").trimEnd('/'),
                 ),
                 aiDailyQuota = get("AI_DAILY_QUOTA", "12").toInt(),
                 timezone = ZoneId.of(get("APP_TIMEZONE", "Asia/Jakarta")),

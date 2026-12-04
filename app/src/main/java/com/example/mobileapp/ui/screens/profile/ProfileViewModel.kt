@@ -39,14 +39,16 @@ class ProfileViewModel @Inject constructor(
     private fun initialState(): ProfileUiState {
         return if (repository.isLoggedIn) {
             ProfileUiState(
-                fullName = repository.cachedUserName.orEmpty().ifBlank { "Rindawn User" },
+                fullName = repository.cachedUserName.orEmpty().ifBlank { "Pengguna Rindawn" },
                 email = repository.cachedUserEmail.orEmpty(),
                 avatarUrl = repository.cachedUserAvatarUrl,
                 aiTokensLeft = repository.quota.value?.quotaRemaining ?: 12,
             )
         } else {
             ProfileUiState(
-                profileTags = listOf("Indoor", "Medium", "Full Sun", "Minimalist"),
+                fullName = "Pengguna Rindawn",
+                email = "pengguna@rindawn.app",
+                profileTags = listOf("Dalam Ruangan", "Sedang", "Matahari Penuh", "Minimalis"),
             )
         }
     }
@@ -103,30 +105,30 @@ class ProfileViewModel @Inject constructor(
 
     private fun GardenProfileDto.toDisplayTags(): List<String> = buildList {
         when (location) {
-            "indoor" -> add("Indoor")
-            "outdoor" -> add("Outdoor")
+            "indoor" -> add("Dalam Ruangan")
+            "outdoor" -> add("Luar Ruangan")
         }
         when (this@toDisplayTags.size) {
-            "small" -> add("Small")
-            "medium" -> add("Medium")
-            "large" -> add("Large")
+            "small" -> add("Kecil")
+            "medium" -> add("Sedang")
+            "large" -> add("Besar")
             "custom" -> customSizeText?.takeIf { it.isNotBlank() }?.let(::add)
         }
         when (sunlight) {
-            "full_sun" -> add("Full Sun")
-            "partial_shade" -> add("Partial Shade")
-            "full_shade" -> add("Full Shade")
+            "full_sun" -> add("Matahari Penuh")
+            "partial_shade" -> add("Teduh Sebagian")
+            "full_shade" -> add("Teduh Penuh")
         }
         when (atmosphere) {
-            "tropical" -> add("Tropical")
-            "minimalist" -> add("Minimalist")
-            "elegant" -> add("Elegant")
-            "natural" -> add("Natural")
+            "tropical" -> add("Tropis")
+            "minimalist" -> add("Minimalis")
+            "elegant" -> add("Elegan")
+            "natural" -> add("Alami")
         }
         when (maintenance) {
-            "low" -> add("Low Care")
-            "medium" -> add("Medium Care")
-            "high" -> add("High Care")
+            "low" -> add("Perawatan Rendah")
+            "medium" -> add("Perawatan Sedang")
+            "high" -> add("Perawatan Tinggi")
         }
     }
 }

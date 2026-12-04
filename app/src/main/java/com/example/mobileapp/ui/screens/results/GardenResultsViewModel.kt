@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
+import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.remote.dto.GardenDesignDto
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,41 +25,51 @@ data class RecommendedPlantUi(
     val imageUrl: String? = null,
 )
 
+data class SavedDesignSummaryUi(
+    val designId: String,
+    val title: String,
+    val styleTag: String,
+    val heroImageUrl: String?,
+)
+
 data class GardenResultsUiState(
     val designId: String? = null,
     val isSaved: Boolean = false,
     val heroImageUrl: String? = null,
-    val title: String = "Serene Courtyard\nSanctuary",
-    val subtitle: String = "A tranquil, layered shade garden designed for quiet morning coffee and effortless seasonal beauty.",
-    val styleTag: String = "Japanese Zen",
-    val lightTag: String = "Part Shade",
-    val maintenanceTag: String = "Low Maintenance",
+    val imageStatus: String = "pending",
+    val isLoading: Boolean = false,
+    val title: String = "Taman Halaman\nTenang & Asri",
+    val subtitle: String = "Taman teduh berlapis yang tenang, dirancang untuk kopi pagi santai dan keindahan alami sepanjang musim.",
+    val styleTag: String = "Zen Jepang",
+    val lightTag: String = "Teduh Sebagian",
+    val maintenanceTag: String = "Perawatan Rendah",
     val plants: List<RecommendedPlantUi> = defaultSamplePlants(),
+    val savedHistory: List<SavedDesignSummaryUi> = emptyList(),
 )
 
 private fun defaultSamplePlants(): List<RecommendedPlantUi> = listOf(
     RecommendedPlantUi(
         number = "01",
-        name = "Japanese Maple",
-        description = "Sculptural focal tree with airy, dappled canopy.",
-        lightLabel = "Part Shade",
-        waterLabel = "Moderate",
+        name = "Maple Jepang",
+        description = "Pohon fokus berdaun anggun dengan kanopi teduh.",
+        lightLabel = "Teduh Sebagian",
+        waterLabel = "Sedang",
         imageRes = R.drawable.design_plant_maple,
     ),
     RecommendedPlantUi(
         number = "02",
-        name = "White Hydrangea",
-        description = "Soft, cloud-like summer blooms for bright corners.",
-        lightLabel = "Morning Sun",
-        waterLabel = "Regular",
+        name = "Hydrangea Putih",
+        description = "Bunga mekar lembut untuk sudut taman yang terang.",
+        lightLabel = "Sinar Pagi",
+        waterLabel = "Rutin",
         imageRes = R.drawable.design_plant_hydrangea,
     ),
     RecommendedPlantUi(
         number = "03",
-        name = "Autumn Fern",
-        description = "Evergreen groundcover with warm copper new fronds.",
-        lightLabel = "Full Shade",
-        waterLabel = "Low–Mod",
+        name = "Pakis Musim Gugur",
+        description = "Tanaman penutup tanah hijau sepanjang tahun.",
+        lightLabel = "Teduh Penuh",
+        waterLabel = "Rendah–Sedang",
         imageRes = R.drawable.design_plant_fern,
     ),
 )
@@ -71,15 +82,50 @@ class GardenResultsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(GardenResultsUiState())
     val uiState: StateFlow<GardenResultsUiState> = _uiState.asStateFlow()
 
+    private var savedDesignsCache: List<GardenDesignDto> = emptyList()
+
     init {
         viewModelScope.launch {
             repository.activeDesign.collect { design ->
-                if (design != null) _uiState.value = design.toUiState()
+                if (design != null) {
+                    _uiState.update { current ->
+                        design.toUiState(savedHistory = current.savedHistory)
+                    }
+                }
             }
         }
-        if (repository.isLoggedIn && repository.activeDesign.value == null) {
-            viewModelScope.launch { repository.loadLatestDesign() }
+        refresh()
+    }
+
+    fun refresh() {
+        if (!repository.isLoggedIn) return
+        viewModelScope.launch {
+            if (repository.activeDesign.value == null) {
+                _uiState.update { it.copy(isLoading = true) }
+                repository.loadLatestDesign()
+                _uiState.update { it.copy(isLoading = false) }
+            }
+            repository.getSavedDesigns().onSuccess { list ->
+                savedDesignsCache = list
+                _uiState.update { current ->
+                    current.copy(
+                        savedHistory = list.map { dto ->
+                            SavedDesignSummaryUi(
+                                designId = dto.designId,
+                                title = dto.title,
+                                styleTag = dto.tags.style,
+                                heroImageUrl = resolveBackendImageUrl(dto.heroImageUrl),
+                            )
+                        },
+                    )
+                }
+            }
         }
+    }
+
+    fun onSelectHistoryDesign(designId: String) {
+        val target = savedDesignsCache.find { it.designId == designId } ?: return
+        _uiState.update { current -> target.toUiState(savedHistory = current.savedHistory) }
     }
 
     fun onToggleSave() {
@@ -89,19 +135,29 @@ class GardenResultsViewModel @Inject constructor(
         val designId = current.designId ?: return
         if (repository.isLoggedIn) {
             viewModelScope.launch {
-                repository.toggleSaveDesign(designId, nextSaved).onFailure {
-                    _uiState.update { it.copy(isSaved = !nextSaved) }
-                }
+                repository.toggleSaveDesign(designId, nextSaved)
+                    .onSuccess { refresh() }
+                    .onFailure {
+                        _uiState.update { it.copy(isSaved = !nextSaved) }
+                    }
             }
         }
     }
 
-    private fun GardenDesignDto.toUiState(): GardenResultsUiState {
-        val fallbacks = listOf(R.drawable.design_plant_maple, R.drawable.design_plant_hydrangea, R.drawable.design_plant_fern)
+    private fun GardenDesignDto.toUiState(
+        savedHistory: List<SavedDesignSummaryUi>,
+    ): GardenResultsUiState {
+        val fallbacks = listOf(
+            R.drawable.design_plant_maple,
+            R.drawable.design_plant_hydrangea,
+            R.drawable.design_plant_fern,
+        )
         return GardenResultsUiState(
             designId = designId,
             isSaved = isSaved,
-            heroImageUrl = heroImageUrl,
+            heroImageUrl = resolveBackendImageUrl(heroImageUrl),
+            imageStatus = imageStatus,
+            isLoading = false,
             title = title,
             subtitle = subtitle,
             styleTag = tags.style,
@@ -115,9 +171,10 @@ class GardenResultsViewModel @Inject constructor(
                     lightLabel = p.lightLabel,
                     waterLabel = p.waterLabel,
                     imageRes = fallbacks[idx % fallbacks.size],
-                    imageUrl = p.imageUrl,
+                    imageUrl = resolveBackendImageUrl(p.imageUrl),
                 )
             },
+            savedHistory = savedHistory,
         )
     }
 }

@@ -16,12 +16,14 @@ const val DESCRIPTION_MAX_LENGTH = 300
 data class HomeUiState(
     val description: String = "",
     val selectedMood: GardenMood? = null,
+    val attachedPhotoBase64: String? = null,
     val quotaRemaining: Int = 12,
     val quotaTotal: Int = 12,
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
 ) {
     val canGenerate: Boolean get() = description.isNotBlank() && quotaRemaining > 0 && !isGenerating
+    val hasAttachedPhoto: Boolean get() = !attachedPhotoBase64.isNullOrBlank()
 }
 
 @HiltViewModel
@@ -58,12 +60,15 @@ class HomeViewModel @Inject constructor(
             )
         }
 
+    fun onPhotoSelected(base64: String?) =
+        _uiState.update { it.copy(attachedPhotoBase64 = base64, errorMessage = null) }
+
     /**
      * 1. Ekstraksi key points on-device (TFLite / rules) dilakukan di [RindawnRepository.generateGarden].
-     * 2. Kirim narasi + mood + key points ke `POST /api/v1/gardens/generate` (Ktor + Gemini API).
+     * 2. Kirim narasi + mood + key points (+ foto opsional) ke `POST /api/v1/gardens/generate` (Ktor + Gemini API).
      * 3. Jika belum login / server offline, tetap lanjut ke hasil agar preview UI tetap bisa diuji.
      */
-    fun onGenerateClick(imageBase64: String? = null, onGenerated: () -> Unit) {
+    fun onGenerateClick(onGenerated: () -> Unit) {
         val state = _uiState.value
         if (!state.canGenerate) return
         if (!repository.isLoggedIn) {
@@ -75,9 +80,9 @@ class HomeViewModel @Inject constructor(
             repository.generateGarden(
                 description = state.description.trim(),
                 mood = state.selectedMood?.apiValue,
-                imageBase64 = imageBase64,
+                imageBase64 = state.attachedPhotoBase64,
             ).onSuccess {
-                _uiState.update { it.copy(isGenerating = false) }
+                _uiState.update { it.copy(isGenerating = false, attachedPhotoBase64 = null) }
                 onGenerated()
             }.onFailure { err ->
                 _uiState.update { it.copy(isGenerating = false, errorMessage = err.message ?: "Gagal membuat desain taman.") }
