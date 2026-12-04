@@ -4,7 +4,7 @@
 - **Tanggal:** 03/12/2026
 - **Stack Back End:** Kotlin + Ktor 2.3 + Exposed ORM + Flyway + PostgreSQL 16
 - **Stack Front End:** Android (Kotlin + Jetpack Compose + Hilt + Retrofit + Coil + On-Device TFLite)
-- **Image Generation:** Google Gemini API (dipanggil dari sisi Back End)
+- **Image Generation:** Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`) / Hugging Face Inference (gratis, tanpa kartu kredit, dipanggil dari sisi Back End)
 
 ---
 
@@ -50,28 +50,39 @@ flowchart TB
 
 ---
 
-## 2. Tempat Menaruh Gemini API Key (WAJIB DIBACA)
+## 2. Tempat Menaruh API Token Generate Foto (Cloudflare Workers AI / Hugging Face — GRATIS)
 
-Demi keamanan (agar API key tidak bocor di dalam file APK Android dan agar kuota harian 12 token/user dapat dikontrol oleh server), **Gemini API Key diletakkan di Back End, BUKAN di aplikasi Android**.
+Demi keamanan (agar token tidak bocor di dalam file APK Android dan agar kuota harian 12 token/user dapat dikontrol oleh server), **API Token generate foto diletakkan di Back End (`backend/.env`), BUKAN di aplikasi Android**.
 
-### Lokasi File:
-1. Buka folder `backend/`
-2. Salin file [backend/.env.example](file:///d:/project/Project_MobileApps/backend/.env.example) menjadi **`backend/.env`** (file `.env` sudah masuk `.gitignore`, sehingga aman dan tidak akan ikut ter-commit ke Git).
-3. Isi variabel berikut di dalam `backend/.env`:
+Karena Gemini API *image generation* mewajibkan Billing berbayar (`free_tier limit: 0`), Back End Rindawn menggunakan antarmuka pluggable [ImageGenerator.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/image/ImageGenerator.kt) yang mendukung **2 layanan gratis tanpa kartu kredit**:
 
+### Opsi 1 (Disarankan): Cloudflare Workers AI — Gratis 10.000 Neurons/Hari
+1. Daftar gratis di [dash.cloudflare.com](https://dash.cloudflare.com/) (tanpa kartu kredit).
+2. Buka menu **AI -> Workers AI** -> salin **Account ID** (32 karakter hex) lalu klik **Create a Workers AI API Token** (atau **My Profile -> API Tokens -> Create Token -> template Workers AI**).
+3. Isi di [backend/.env](file:///d:/project/Project_MobileApps/backend/.env):
 ```env
-# --- GEMINI API (generate foto desain taman) ---
-# Ambil API key di https://aistudio.google.com/apikey lalu tempel di sini.
-GEMINI_API_KEY=AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-GEMINI_IMAGE_MODEL=gemini-2.5-flash-image
-GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+IMAGE_PROVIDER=cloudflare
+CF_ACCOUNT_ID=<account-id-cloudflare-kamu>
+CF_API_TOKEN=<api-token-workers-ai-kamu>
+CF_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell
+CF_IMAGE_STEPS=4
+```
+
+### Opsi 2 (Alternatif): Hugging Face Inference API — Gratis
+1. Daftar gratis di [huggingface.co](https://huggingface.co/) -> masuk ke **Settings -> Access Tokens** -> buat token baru (centang *Make calls to Inference Providers*).
+2. Isi di [backend/.env](file:///d:/project/Project_MobileApps/backend/.env):
+```env
+IMAGE_PROVIDER=huggingface
+HF_API_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxx
+HF_IMAGE_MODEL=black-forest-labs/FLUX.1-schnell
+HF_BASE_URL=https://router.huggingface.co/hf-inference/models
 ```
 
 ### Cara Kerjanya di Kode:
-- Dibaca oleh [AppConfig.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/config/AppConfig.kt) (`AppConfig.GeminiConfig`).
-- Dipanggil oleh [GeminiImageClient.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/gemini/GeminiImageClient.kt) melalui endpoint `POST {GEMINI_BASE_URL}/models/{GEMINI_IMAGE_MODEL}:generateContent` dengan header `x-goog-api-key`.
-- Foto hasil generate disimpan ke `backend/storage/generated/<designId>.png` dan dikirim ke Android melalui field `heroImageUrl` (`{PUBLIC_BASE_URL}/static/generated/<designId>.png`).
-- **Catatan:** Jika `GEMINI_API_KEY` masih kosong saat pengujian awal, server tetap berjalan normal — desain dan rekomendasi tanaman tetap dihasilkan dengan status `imageStatus = "skipped"`, dan Android menampilkan gambar fallback lokal.
+- Dibaca oleh [AppConfig.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/config/AppConfig.kt) dan dipilih otomatis di [Application.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/Application.kt) sesuai `IMAGE_PROVIDER`.
+- Dipanggil oleh [CloudflareImageClient.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/image/CloudflareImageClient.kt) atau [HuggingFaceImageClient.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/image/HuggingFaceImageClient.kt).
+- Foto hasil generate disimpan ke `backend/storage/generated/<designId>.jpg/.png` dan dikirim ke Android melalui field `heroImageUrl` (`http://127.0.0.1:8080/static/generated/...`).
+- **Catatan:** Jika token belum diisi saat pengujian awal, server tetap berjalan normal (`imageStatus = "skipped"`), dan Android menampilkan gambar fallback lokal.
 
 ---
 
@@ -228,39 +239,44 @@ erDiagram
 | `PlantRecommendationsScreen` | `POST/DELETE /api/v1/gardens/current/plants/{plantId}` | Tambah/hapus tanaman pilihan (`+`/`✓`) sebelum klik **Generate My Garden** |
 | `PartnerRecommendationsScreen` | `GET /api/v1/partners/recommendations` | Rekomendasi kontraktor & toko tanaman terdekat yang cocok gaya & stoknya |
 | `PartnerRecommendationsScreen` | `POST /api/v1/partners/{type}/{id}/contact` | Catat lead di DB & kembalikan deep link WhatsApp (`https://wa.me/...`) |
+| `ProfileScreen` | `GET /api/v1/users/me`, `GET /api/v1/users/me/garden-profile`, `GET /api/v1/gardens/saved`, `GET /api/v1/gardens/current/plants`, `GET /api/v1/ai/quota`, `POST /api/v1/auth/logout` | Menampilkan nama, email, foto profil Google, statistik *Saved Designs*, *My Plants*, *AI Tokens Left*, tag preferensi taman, serta tombol Sign Out |
 | (Healthcheck) | `GET /health` | Cek status server & apakah `GEMINI_API_KEY` sudah aktif |
 
 ---
 
 ## 7. Cara Menjalankan Proyek (Local Development)
 
-### A. Menjalankan Database PostgreSQL
-- **Cara 1 (Docker):** Masuk ke folder `backend/` lalu jalankan:
-  ```powershell
-  docker compose up -d
-  ```
-- **Cara 2 (PostgreSQL lokal tanpa Docker):** Install PostgreSQL 16, lalu buat database `rindawn` dengan user `rindawn` dan password `rindawn` (atau sesuaikan di `backend/.env`).
+### A. Menjalankan Database PostgreSQL (Supabase / Lokal / Docker)
+- **Cara 1 — Supabase Free Plan (Sedang Dipakai):**
+  1. Buka dashboard Supabase -> tombol **Connect** -> pilih **Session pooler** (port `5432`, mendukung IPv4 + Flyway + Exposed ORM).
+  2. Isi di `backend/.env`:
+     ```env
+     DB_URL=jdbc:postgresql://<host-session-pooler>:5432/postgres?sslmode=require
+     DB_USER=postgres.<project-ref>
+     DB_PASSWORD=<password-database>
+     DB_POOL_SIZE=5
+     ```
+  3. Tidak perlu membuat tabel manual — Flyway otomatis membuat seluruh tabel saat server pertama kali dijalankan.
+- **Cara 2 — Docker:** Masuk ke folder `backend/` lalu jalankan `docker compose up -d`.
+- **Cara 3 — PostgreSQL Lokal:** Install PostgreSQL 16, buat database `rindawn`, lalu sesuaikan `DB_*` di `backend/.env`.
 
 ### B. Konfigurasi & Menjalankan Back End Ktor
 1. Salin `backend/.env.example` menjadi `backend/.env`.
-2. Isi `JWT_SECRET` (minimal 32 karakter acak) dan `GEMINI_API_KEY`.
-3. Jalankan server dari root proyek (menggunakan JDK 21):
-   ```powershell
-   # Import dataset saja (opsional, karena SEED_ON_START=true otomatis menjalankan ini saat server start)
-   cd backend
-   gradle seed
+2. Isi `JWT_SECRET` (minimal 32 karakter acak), kredensial database, `GOOGLE_CLIENT_ID`, dan `GEMINI_API_KEY`.
+3. Jalankan skrip siap pakai dari Terminal Android Studio (root proyek):
+   ```cmd
+   # Import / perbarui 3 dataset CSV ke database lalu keluar
+   backend\start.bat seed
 
-   # Jalankan server di port 8080
-   gradle run
+   # Jalankan server Ktor di port 8080 (otomatis migrasi Flyway + seed CSV)
+   backend\start.bat
    ```
 4. Cek di browser: `http://localhost:8080/health` -> harus tampil `{"status":"ok","geminiEnabled":true}`.
 
-### C. Menghubungkan Aplikasi Android ke Back End
-- **Android Emulator:** Sudah otomatis mengarah ke `http://10.0.2.2:8080/` (`BuildConfig.API_BASE_URL` di [app/build.gradle.kts](file:///d:/project/Project_MobileApps/app/build.gradle.kts)).
-- **HP Android Fisik (satu Wi-Fi dengan laptop):**
-  1. Cek IP LAN laptop (`ipconfig`), misal `192.168.1.15`.
-  2. Ubah `PUBLIC_BASE_URL=http://192.168.1.15:8080` di `backend/.env`.
-  3. Tambahkan `API_BASE_URL=http://192.168.1.15:8080/` di `gradle.properties` (root Android) lalu rebuild aplikasi.
+### C. Menghubungkan Aplikasi Android ke Back End (Kompatibel di Semua Wi-Fi)
+- Baik **HP Android Fisik (USB / Wireless Debugging)** maupun **Android Emulator** sudah memakai alamat tetap **`http://127.0.0.1:8080/`** (`API_BASE_URL` di [gradle.properties](file:///d:/project/Project_MobileApps/gradle.properties) dan `PUBLIC_BASE_URL=http://127.0.0.1:8080` di `backend/.env`).
+- [backend/start.bat](file:///d:/project/Project_MobileApps/backend/start.bat) dan [app/build.gradle.kts](file:///d:/project/Project_MobileApps/app/build.gradle.kts) otomatis menjalankan `adb reverse tcp:8080 tcp:8080` ke semua perangkat yang tersambung setiap kali server dinyalakan atau tombol **Run (`▶`)** ditekan — jadi **tidak perlu mengganti IP lagi** meskipun berpindah-pindah Wi-Fi.
+- *(Opsional untuk rilis publik / tanpa kabel & tanpa ADB: cukup deploy `backend/` ke VPS/Railway/Render lalu arahkan `API_BASE_URL` ke domain HTTPS server tersebut.)*
 
 ---
 
@@ -287,3 +303,12 @@ Alur **Continue with Google** sudah terpasang penuh di Android ([GoogleSignInHel
      GOOGLE_CLIENT_ID=1234567890-xxxx.apps.googleusercontent.com
      ```
 4. Rebuild aplikasi Android dan restart server Back End. Pastikan Emulator/HP sudah login ke akun Google dan memakai image **Google Play / Google APIs**.
+
+---
+
+## 9. Catatan Generate Foto AI & Halaman Loading (Handover ke FE)
+
+- **Halaman Loading Sementara:** [GeneratingGardenOverlay.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/ui/components/GeneratingGardenOverlay.kt) otomatis tampil *full-screen* saat `isGenerating == true` di [HomeScreen.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/ui/screens/home/HomeScreen.kt) dan [PlantRecommendationsScreen.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/ui/screens/plants/PlantRecommendationsScreen.kt). Tim Front End cukup mengganti desain visual di dalam composable tersebut tanpa mengubah logika ViewModel/Repository.
+- **Upload Foto Taman (`PickVisualMedia`):** Tombol foto di composer `HomeScreen` sudah aktif untuk memilih gambar dari galeri HP (otomatis dikompres ke JPEG maks 1024px dan dikirim sebagai `imageBase64` ke Back End).
+- **Timeout Jaringan:** Timeout HTTP di Back End ([Application.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/Application.kt)) dan Android ([NetworkModule.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/core/network/NetworkModule.kt)) disetel **90 detik** untuk mengakomodasi proses render gambar AI.
+- **Healthcheck Provider:** Akses `http://localhost:8080/health` untuk mengecek provider aktif: `{"status":"ok","imageProvider":"cloudflare","imageEnabled":true}`.

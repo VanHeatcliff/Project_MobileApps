@@ -74,4 +74,4 @@ Data yang dihasilkan oleh [NarrativeKeyPointExtractor.kt](file:///d:/project/Pro
 
 ## 5. Yang Belum Dikerjakan (Menyusul)
 - Melatih model NLP di Python/Colab dan mengekspornya ke `app/src/main/assets/ml/garden_nlp.tflite`, lalu mengisi fungsi `runTfliteModel()` di [NarrativeKeyPointExtractor.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/data/mlkit/NarrativeKeyPointExtractor.kt).
-- Mengimplementasikan aksi tombol **Upload garden photo** (`onPhotoClick` di [HomeScreen.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/ui/screens/home/HomeScreen.kt)) dengan CameraX / Galeri untuk mengirim `imageBase64` ke Back End (dan opsional menjalankan ML Kit Text Recognition / Image Labeling).
+- *(Opsional)* Menjalankan **ML Kit Text Recognition / Image Labeling** pada foto yang dipilih lewat tombol **Upload garden photo** di [HomeScreen.kt](file:///d:/project/Project_MobileApps/app/src/main/java/com/example/mobileapp/ui/screens/home/HomeScreen.kt) (saat ini pemilihan foto galeri via `PickVisualMedia` & pengiriman `imageBase64` ke Gemini API sudah aktif).

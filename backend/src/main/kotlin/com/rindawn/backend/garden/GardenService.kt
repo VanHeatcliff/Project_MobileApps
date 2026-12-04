@@ -13,7 +13,7 @@ import com.rindawn.backend.common.Vocab
 import com.rindawn.backend.db.GardenDesignPlants
 import com.rindawn.backend.db.GardenDesigns
 import com.rindawn.backend.db.dbQuery
-import com.rindawn.backend.gemini.GeminiImageClient
+import com.rindawn.backend.image.ImageGenerator
 import com.rindawn.backend.profile.ProfileService
 import com.rindawn.backend.profile.toSnapshot
 import com.rindawn.backend.quota.QuotaService
@@ -36,7 +36,7 @@ class GardenService(
     private val catalog: CatalogRepository,
     private val profiles: ProfileService,
     private val quota: QuotaService,
-    private val gemini: GeminiImageClient,
+    private val imageGenerator: ImageGenerator,
     private val storage: FileStorage,
 ) {
     companion object {
@@ -73,17 +73,17 @@ class GardenService(
         val (q, ctx, picked) = prepared
 
         try {
-            // ---- 3. Teks desain + generate foto via Gemini ----
+            // ---- 3. Teks desain + generate foto via AI (Cloudflare / Hugging Face) ----
             val text = DesignComposer.compose(ctx, picked.map { it.plant })
             val prompt = DesignComposer.imagePrompt(description, ctx, keyPoints, picked.map { it.plant }, photo != null)
             val designId = UUID.randomUUID()
             val sourcePhotoUrl = photo?.let { storage.saveUpload(designId.toString(), it.first, it.second) }
 
-            val image = gemini.generate(prompt, photo?.first, photo?.second ?: "image/jpeg")
+            val image = imageGenerator.generate(prompt, photo?.first, photo?.second ?: "image/jpeg")
             val heroUrl = image?.let { storage.saveGenerated(designId.toString(), it.bytes, it.mimeType) }
             val imageStatus = when {
                 image != null -> "generated"
-                !gemini.isEnabled -> "skipped"
+                !imageGenerator.isEnabled -> "skipped"
                 else -> "failed"
             }
 

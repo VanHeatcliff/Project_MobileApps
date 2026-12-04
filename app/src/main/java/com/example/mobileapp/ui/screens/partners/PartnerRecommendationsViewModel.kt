@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
+import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,18 +45,18 @@ data class PartnerRecommendationsUiState(
 private fun defaultContractors(): List<ContractorPartnerUi> = listOf(
     ContractorPartnerUi(
         id = "verdant",
-        name = "Verdant Landscapes Studio",
-        location = "Portland, OR",
-        description = "Native planting, natural stone pathways, and quiet courtyard sanctuaries.",
+        name = "Studio Lanskap Verdant",
+        location = "Jakarta Selatan",
+        description = "Penanaman lokal, jalan setapak batu alam, dan taman halaman yang tenang.",
         rating = "4.9",
         reviewCount = 48,
         imageRes = R.drawable.partner_verdant,
     ),
     ContractorPartnerUi(
         id = "cedar_stone",
-        name = "Cedar & Stone Design",
-        location = "Seattle, WA",
-        description = "Rain gardens, sustainable timber decks, and drainage-smart slopes.",
+        name = "Desain Cedar & Batu",
+        location = "Bandung",
+        description = "Taman hujan, dek kayu ramah lingkungan, dan sistem drainase alami.",
         rating = "4.8",
         reviewCount = 34,
         imageRes = R.drawable.partner_cedar,
@@ -65,18 +66,18 @@ private fun defaultContractors(): List<ContractorPartnerUi> = listOf(
 private fun defaultSuppliers(): List<SupplierPartnerUi> = listOf(
     SupplierPartnerUi(
         id = "moss_meadow",
-        name = "Moss & Meadow Nursery",
-        stockBadge = "140+ species in stock",
+        name = "Nursery Lumut & Padang",
+        stockBadge = "140+ spesies tersedia",
         rating = "4.9",
-        subtitle = "Eugene, OR • Woodland ferns, moss, & shade perennials",
+        subtitle = "Bogor • Pakis hutan, lumut & tanaman teduh",
         imageRes = R.drawable.partner_moss_meadow,
     ),
     SupplierPartnerUi(
         id = "willamette_flora",
-        name = "Willamette Native Flora",
-        stockBadge = "85+ native plants",
+        name = "Flora Lokal Nusantara",
+        stockBadge = "85+ tanaman lokal",
         rating = "4.7",
-        subtitle = "Salem, OR • Pollinator-friendly & drought-tolerant flora",
+        subtitle = "Depok • Tanaman ramah penyerbuk & tahan panas",
         imageRes = R.drawable.partner_willamette,
     ),
 )
@@ -111,7 +112,7 @@ class PartnerRecommendationsViewModel @Inject constructor(
                                 rating = c.rating,
                                 reviewCount = c.reviewCount,
                                 imageRes = contractorFallbacks[i % contractorFallbacks.size],
-                                imageUrl = c.imageUrl,
+                                imageUrl = resolveBackendImageUrl(c.imageUrl),
                             )
                         },
                         suppliers = dto.suppliers.mapIndexed { i, s ->
@@ -122,7 +123,7 @@ class PartnerRecommendationsViewModel @Inject constructor(
                                 rating = s.rating,
                                 subtitle = s.subtitle,
                                 imageRes = supplierFallbacks[i % supplierFallbacks.size],
-                                imageUrl = s.imageUrl,
+                                imageUrl = resolveBackendImageUrl(s.imageUrl),
                             )
                         },
                     )

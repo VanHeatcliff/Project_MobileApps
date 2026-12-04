@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
+import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.remote.dto.CuratedPlantDto
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,6 +40,7 @@ data class CuratedPlantUi(
 data class PlantRecommendationsUiState(
     val selectedCategory: PlantCategory = PlantCategory.ALL,
     val profileSummary: String = "",
+    val categoryCounts: Map<PlantCategory, Int> = emptyMap(),
     val plants: List<CuratedPlantUi> = defaultCuratedPlants(),
     val isGenerating: Boolean = false,
 ) {
@@ -48,40 +50,42 @@ data class PlantRecommendationsUiState(
         } else {
             plants.filter { it.category == selectedCategory }
         }
+
+    fun countFor(category: PlantCategory): Int = categoryCounts[category] ?: category.displayCount
 }
 
 private fun defaultCuratedPlants(): List<CuratedPlantUi> = listOf(
     CuratedPlantUi(
         id = "japanese_maple",
         matchPercent = 98,
-        name = "Japanese Maple",
-        description = "Thrives in dappled morning sun & sheltered…",
+        name = "Maple Jepang",
+        description = "Tumbuh subur di cahaya pagi teduh & area terlindung…",
         category = PlantCategory.TREES,
-        lightLabel = "Part Shade",
-        waterLabel = "Moderate",
-        careLabel = "Easy",
+        lightLabel = "Teduh Sebagian",
+        waterLabel = "Sedang",
+        careLabel = "Mudah",
         imageRes = R.drawable.design_plant_maple,
     ),
     CuratedPlantUi(
         id = "white_hydrangea",
         matchPercent = 95,
-        name = "White Hydrangea",
-        description = "Adds luminous summer blooms along north-…",
+        name = "Hydrangea Putih",
+        description = "Menghadirkan bunga cerah yang indah di sudut taman…",
         category = PlantCategory.SHRUBS,
-        lightLabel = "Morning Sun",
-        waterLabel = "Regular",
-        careLabel = "Medium",
+        lightLabel = "Sinar Pagi",
+        waterLabel = "Rutin",
+        careLabel = "Sedang",
         imageRes = R.drawable.design_plant_hydrangea,
     ),
     CuratedPlantUi(
         id = "autumn_fern",
         matchPercent = 92,
-        name = "Autumn Fern",
-        description = "Evergreen groundcover with warm copper-tinted…",
+        name = "Pakis Musim Gugur",
+        description = "Penutup tanah hijau abadi dengan daun bernuansa hangat…",
         category = PlantCategory.GROUNDCOVER,
-        lightLabel = "Full Shade",
-        waterLabel = "Moist",
-        careLabel = "Easy",
+        lightLabel = "Teduh Penuh",
+        waterLabel = "Lembap",
+        careLabel = "Mudah",
         imageRes = R.drawable.design_plant_fern,
     ),
 )
@@ -106,6 +110,12 @@ class PlantRecommendationsViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         profileSummary = dto.profileSummary,
+                        categoryCounts = mapOf(
+                            PlantCategory.ALL to dto.counts.all,
+                            PlantCategory.TREES to dto.counts.trees,
+                            PlantCategory.SHRUBS to dto.counts.shrubs,
+                            PlantCategory.GROUNDCOVER to dto.counts.groundcover,
+                        ),
                         plants = dto.plants.map { it.toUi() },
                     )
                 }
@@ -173,7 +183,7 @@ class PlantRecommendationsViewModel @Inject constructor(
             waterLabel = waterLabel,
             careLabel = careLabel,
             imageRes = fallbackRes,
-            imageUrl = imageUrl,
+            imageUrl = resolveBackendImageUrl(imageUrl),
             isAdded = isAdded,
         )
     }

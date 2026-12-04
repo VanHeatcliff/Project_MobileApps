@@ -9,7 +9,9 @@ import com.rindawn.backend.common.ErrorResponse
 import com.rindawn.backend.config.AppConfig
 import com.rindawn.backend.db.DatabaseFactory
 import com.rindawn.backend.garden.GardenService
-import com.rindawn.backend.gemini.GeminiImageClient
+import com.rindawn.backend.image.CloudflareImageClient
+import com.rindawn.backend.image.HuggingFaceImageClient
+import com.rindawn.backend.image.ImageGenerator
 import com.rindawn.backend.partners.PartnerService
 import com.rindawn.backend.plants.PlantService
 import com.rindawn.backend.profile.ProfileService
@@ -60,7 +62,10 @@ fun main(args: Array<String>) {
         runBlocking { DatasetSeeder(config.datasetDir).seedAll() }
     }
 
-    log.info("Menjalankan Rindawn Backend di http://0.0.0.0:${config.port} (Gemini enabled = ${config.gemini.isEnabled})")
+    log.info(
+        "Menjalankan Rindawn Backend di http://0.0.0.0:${config.port} " +
+            "(imageProvider=${config.imageProvider}, enabled=${config.isImageGenerationEnabled})",
+    )
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
         module(config)
     }.start(wait = true)
@@ -123,9 +128,9 @@ fun Application.module(config: AppConfig) {
     val httpClient = HttpClient(CIO) {
         install(ClientContentNegotiation) { json(jsonFormat) }
         install(HttpTimeout) {
-            requestTimeoutMillis = 60_000
+            requestTimeoutMillis = 90_000
             connectTimeoutMillis = 15_000
-            socketTimeoutMillis = 60_000
+            socketTimeoutMillis = 90_000
         }
     }
 
@@ -134,8 +139,11 @@ fun Application.module(config: AppConfig) {
     val authService = AuthService(jwtService, GoogleTokenVerifier(httpClient, config.googleClientId))
     val profileService = ProfileService()
     val quotaService = QuotaService(config.aiDailyQuota, config.timezone)
-    val geminiClient = GeminiImageClient(httpClient, config.gemini)
-    val gardenService = GardenService(catalog, profileService, quotaService, geminiClient, storage)
+    val imageGenerator: ImageGenerator = when (config.imageProvider) {
+        "huggingface" -> HuggingFaceImageClient(httpClient, config.huggingFace)
+        else -> CloudflareImageClient(httpClient, config.cloudflare)
+    }
+    val gardenService = GardenService(catalog, profileService, quotaService, imageGenerator, storage)
     val plantService = PlantService(catalog, profileService, gardenService)
     val partnerService = PartnerService(catalog, profileService, gardenService)
 

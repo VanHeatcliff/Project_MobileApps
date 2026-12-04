@@ -27,6 +27,18 @@ if "%GRADLE_BIN%"=="" (
 )
 
 echo Menjalankan Rindawn Backend (task: %TASK%)...
+
+REM Otomatis set `adb reverse tcp:8080 tcp:8080` ke semua HP/Emulator yang terhubung (USB / Wireless Debugging)
+set "ADB_BIN=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
+if exist "%ADB_BIN%" (
+    for /f "skip=1 tokens=1,2" %%A in ('"%ADB_BIN%" devices') do (
+        if "%%B"=="device" (
+            echo [ADB] Forwarding port 8080 untuk device %%A...
+            "%ADB_BIN%" -s %%A reverse tcp:8080 tcp:8080 >nul 2>&1
+        )
+    )
+)
+
 pushd "%~dp0"
 call "%GRADLE_BIN%" %TASK% --no-daemon
 set "EXIT_CODE=%ERRORLEVEL%"

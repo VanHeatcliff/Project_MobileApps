@@ -1,5 +1,13 @@
 package com.example.mobileapp.ui.screens.home
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -69,6 +77,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.components.GeneratingGardenOverlay
+import java.io.ByteArrayOutputStream
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnBotanistBubble
@@ -91,6 +101,13 @@ fun HomeRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.onPhotoSelected(encodeUriToJpegBase64(context, uri))
+        }
+    }
 
     HomeScreen(
         state = state,
@@ -98,13 +115,36 @@ fun HomeRoute(
         onMoodClick = { mood ->
             viewModel.onMoodClick(mood, context.getString(mood.starterPromptRes))
         },
-        onPhotoClick = { /* TODO: open camera/gallery for ML Kit plant/space analysis */ },
+        onPhotoClick = {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onClearPhoto = { viewModel.onPhotoSelected(null) },
         onGenerateClick = {
             viewModel.onGenerateClick(onGenerated = onDesignGenerated)
         },
         onTabSelected = onTabSelected,
     )
 }
+
+private fun encodeUriToJpegBase64(context: Context, uri: Uri): String? = runCatching {
+    val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+    val original = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+    val maxDim = 1024
+    val scale = minOf(1f, maxDim.toFloat() / maxOf(original.width, original.height).coerceAtLeast(1))
+    val scaled = if (scale < 1f) {
+        Bitmap.createScaledBitmap(
+            original,
+            (original.width * scale).toInt().coerceAtLeast(1),
+            (original.height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+    } else {
+        original
+    }
+    val out = ByteArrayOutputStream()
+    scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+    Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+}.getOrNull()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -114,6 +154,7 @@ fun HomeScreen(
     onMoodClick: (GardenMood) -> Unit,
     onPhotoClick: () -> Unit,
     onGenerateClick: () -> Unit,
+    onClearPhoto: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit = {},
 ) {
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -196,12 +237,31 @@ fun HomeScreen(
             }
 
             // Pinned Bottom Narrative Composer: automatically rises above the keyboard
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
                     .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (state.hasAttachedPhoto) {
+                    Text(
+                        text = "Foto taman terlampir • Ketuk untuk menghapus",
+                        color = RindawnGreen,
+                        fontFamily = Poppins,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable(onClick = onClearPhoto),
+                    )
+                }
+                if (!state.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = state.errorMessage,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                        fontFamily = Poppins,
+                        fontSize = 12.sp,
+                    )
+                }
                 NarrativeComposer(
                     value = state.description,
                     canSend = state.canGenerate,
@@ -217,6 +277,10 @@ fun HomeScreen(
                     onSelect = onTabSelected,
                 )
             }
+        }
+
+        if (state.isGenerating) {
+            GeneratingGardenOverlay()
         }
     }
 }
