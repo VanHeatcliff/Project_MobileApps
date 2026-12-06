@@ -6,17 +6,18 @@ import com.rindawn.backend.common.CuratedPlantDto
 import com.rindawn.backend.common.GardenProfileDto
 import com.rindawn.backend.common.PlantCountsDto
 import com.rindawn.backend.common.PlantRecommendationsDto
+import com.rindawn.backend.common.PlantSellerDto
 import com.rindawn.backend.common.SelectedPlantsDto
 import com.rindawn.backend.common.Vocab
-import com.rindawn.backend.db.GardenDesigns
-import com.rindawn.backend.db.Plants
+import com.rindawn.backend.db.DesainTersimpan
+import com.rindawn.backend.db.SupabaseFunctions
+import com.rindawn.backend.db.Tanaman
 import com.rindawn.backend.db.UserSelectedPlants
 import com.rindawn.backend.db.dbQuery
 import com.rindawn.backend.garden.GardenService
 import com.rindawn.backend.profile.ProfileService
 import com.rindawn.backend.recommendation.MatchContext
 import com.rindawn.backend.recommendation.PlantRecommender
-import com.rindawn.backend.recommendation.ScoredPlant
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.deleteWhere
@@ -30,44 +31,97 @@ class PlantService(
     private val profiles: ProfileService,
     private val gardens: GardenService,
 ) {
+    /**
+     * Memanggil `rekomendasi_dari_keywords(?::jsonb)` langsung di database Supabase
+     * (urutan hasil DB dipertahankan, foto list memakai `/thumb/`).
+     */
     suspend fun recommendations(userId: UUID, category: String?, designId: UUID?, limit: Int): PlantRecommendationsDto {
         val cat = category?.lowercase()?.takeIf { it != "all" }
         if (cat != null && cat !in Vocab.CATEGORIES) throw ApiException.badRequest("Kategori tidak dikenal: $category")
         val profile = profiles.get(userId)
         return dbQuery {
             val design = gardens.latestDesignRowInTx(userId, designId)
-            val ctx = MatchContext.from(profile, design?.get(GardenDesigns.keyPoints), design?.get(GardenDesigns.mood))
-            val rankedAll = PlantRecommender.rank(catalog.activePlants(), ctx)
+            val kp = design?.get(DesainTersimpan.keywords)
+            val rawCtx = MatchContext.from(profile, kp, kp?.style)
+            val kwJson = gardens.buildKeywordsJson(profile, kp, kp?.style)
+
+            val dbRows = runCatching {
+                SupabaseFunctions.rekomendasiDariKeywords(kwJson, min = 5, max = limit.coerceAtLeast(20))
+            }.getOrElse {
+                // Jika user belum pernah isi profil atau desain, pakai default outdoor agar layar Plants tidak kosong
+                SupabaseFunctions.rekomendasiDariKeywords("""{"lokasi":"outdoor","lang":"en"}""", min = 5, max = limit.coerceAtLeast(20))
+            }
+
+            val detailsMap = catalog.plantsByIds(dbRows.map { it.plantId })
             val selected = selectedIds(userId)
-            val visible = rankedAll.filter { cat == null || it.plant.category == cat }.take(limit)
+
+            val allDtos = dbRows.map { row ->
+                val detail = detailsMap[row.plantId]
+                val mappedCat = mapJenisToCategory(row.jenis)
+                CuratedPlantDto(
+                    id = row.plantId,
+                    matchPercent = row.persenCocok.coerceIn(0, 99),
+                    name = row.namaEn?.takeIf { it.isNotBlank() } ?: row.namaLokal,
+                    localName = row.namaLokal,
+                    scientificName = detail?.scientificName,
+                    description = row.deskripsiSingkatEn?.takeIf { it.isNotBlank() }
+                        ?: row.deskripsiSingkatId.orEmpty(),
+                    category = mappedCat,
+                    lightLabel = detail?.let(PlantRecommender::lightLabel) ?: "Part Shade",
+                    waterLabel = detail?.let(PlantRecommender::waterLabel) ?: "Moderate",
+                    careLabel = detail?.let(PlantRecommender::careLabel) ?: "Medium",
+                    imageUrl = SupabaseFunctions.toThumbUrl(row.fotoTanaman),
+                    priceMinIdr = detail?.priceMinIdr,
+                    priceMaxIdr = detail?.priceMaxIdr,
+                    isAdded = row.plantId in selected,
+                )
+            }
+
+            val visible = allDtos.filter { cat == null || it.category == cat }.take(limit)
             PlantRecommendationsDto(
-                profileSummary = summary(profile, ctx),
+                profileSummary = summary(profile, rawCtx),
                 counts = PlantCountsDto(
-                    all = rankedAll.size,
-                    trees = rankedAll.count { it.plant.category == "trees" },
-                    shrubs = rankedAll.count { it.plant.category == "shrubs" },
-                    groundcover = rankedAll.count { it.plant.category == "groundcover" },
+                    all = allDtos.size,
+                    trees = allDtos.count { it.category == "trees" },
+                    shrubs = allDtos.count { it.category == "shrubs" },
+                    groundcover = allDtos.count { it.category == "groundcover" },
                 ),
-                plants = visible.map { it.toDto(it.plant.id in selected) },
+                plants = visible,
             )
         }
     }
 
-    suspend fun detail(userId: UUID, plantId: String): CuratedPlantDto {
-        val profile = profiles.get(userId)
-        return dbQuery {
-            val plant = catalog.plantsByIds(listOf(plantId))[plantId]
-                ?: throw ApiException.notFound("Tanaman tidak ditemukan.", "PLANT_NOT_FOUND")
-            val design = gardens.latestDesignRowInTx(userId, null)
-            val ctx = MatchContext.from(profile, design?.get(GardenDesigns.keyPoints), design?.get(GardenDesigns.mood))
-            ScoredPlant(plant, PlantRecommender.score(plant, ctx)).toDto(plantId in selectedIds(userId))
-        }
+    /** Detail satu tanaman: membaca tabel `tanaman` dengan URL foto penuh (`/foto/`). */
+    suspend fun detail(userId: UUID, plantId: String): CuratedPlantDto = dbQuery {
+        val plant = catalog.plantsByIds(listOf(plantId))[plantId]
+            ?: throw ApiException.notFound("Tanaman tidak ditemukan.", "PLANT_NOT_FOUND")
+        CuratedPlantDto(
+            id = plant.id,
+            matchPercent = 95,
+            name = plant.name,
+            localName = plant.localName,
+            scientificName = plant.scientificName,
+            description = plant.description.orEmpty(),
+            category = plant.category,
+            lightLabel = PlantRecommender.lightLabel(plant),
+            waterLabel = PlantRecommender.waterLabel(plant),
+            careLabel = PlantRecommender.careLabel(plant),
+            imageUrl = plant.imageUrl, // foto penuh (/foto/), bukan /thumb/
+            priceMinIdr = plant.priceMinIdr,
+            priceMaxIdr = plant.priceMaxIdr,
+            isAdded = plantId in selectedIds(userId),
+        )
+    }
+
+    /** Penjual untuk satu tanaman menggunakan fungsi DB `daftar_penjual(plant_id)`. */
+    suspend fun sellers(plantId: String, limit: Int = 10): List<PlantSellerDto> = dbQuery {
+        SupabaseFunctions.daftarPenjual(plantId, limit)
     }
 
     suspend fun selected(userId: UUID) = dbQuery { SelectedPlantsDto(selectedIds(userId).toList()) }
 
     suspend fun add(userId: UUID, plantId: String) = dbQuery {
-        val exists = Plants.selectAll().where { Plants.id eq plantId }.any()
+        val exists = Tanaman.selectAll().where { Tanaman.plantId eq plantId }.any()
         if (!exists) throw ApiException.notFound("Tanaman tidak ditemukan.", "PLANT_NOT_FOUND")
         UserSelectedPlants.insertIgnore {
             it[UserSelectedPlants.userId] = userId
@@ -80,6 +134,12 @@ class PlantService(
     suspend fun remove(userId: UUID, plantId: String) = dbQuery {
         UserSelectedPlants.deleteWhere { (UserSelectedPlants.userId eq userId) and (UserSelectedPlants.plantId eq plantId) }
         SelectedPlantsDto(selectedIds(userId).toList())
+    }
+
+    private fun mapJenisToCategory(jenis: String?): String = when (jenis?.lowercase()) {
+        "tree" -> "trees"
+        "ground_cover", "grass", "succulent" -> "groundcover"
+        else -> "shrubs"
     }
 
     private fun selectedIds(userId: UUID): Set<String> =
@@ -96,21 +156,4 @@ class PlantService(
         )
         return if (parts.isEmpty()) "Complete your garden profile for sharper matches" else parts.joinToString(" • ")
     }
-
-    private fun ScoredPlant.toDto(isAdded: Boolean) = CuratedPlantDto(
-        id = plant.id,
-        matchPercent = matchPercent,
-        name = plant.name,
-        localName = plant.localName,
-        scientificName = plant.scientificName,
-        description = plant.description.orEmpty(),
-        category = plant.category,
-        lightLabel = PlantRecommender.lightLabel(plant),
-        waterLabel = PlantRecommender.waterLabel(plant),
-        careLabel = PlantRecommender.careLabel(plant),
-        imageUrl = plant.imageUrl,
-        priceMinIdr = plant.priceMinIdr,
-        priceMaxIdr = plant.priceMaxIdr,
-        isAdded = isAdded,
-    )
 }

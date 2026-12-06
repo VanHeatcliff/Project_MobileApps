@@ -42,6 +42,7 @@ data class PlantRecommendationsUiState(
     val profileSummary: String = "",
     val categoryCounts: Map<PlantCategory, Int> = emptyMap(),
     val plants: List<CuratedPlantUi> = defaultCuratedPlants(),
+    val isLoading: Boolean = false,
     val isGenerating: Boolean = false,
 ) {
     val visiblePlants: List<CuratedPlantUi>
@@ -95,7 +96,7 @@ class PlantRecommendationsViewModel @Inject constructor(
     private val repository: RindawnRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PlantRecommendationsUiState())
+    private val _uiState = MutableStateFlow(initialState())
     val uiState: StateFlow<PlantRecommendationsUiState> = _uiState.asStateFlow()
 
     init {
@@ -104,24 +105,56 @@ class PlantRecommendationsViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {
-        viewModelScope.launch {
-            repository.getPlantRecommendations("all").onSuccess { dto ->
-                _uiState.update { state ->
-                    state.copy(
-                        profileSummary = dto.profileSummary,
-                        categoryCounts = mapOf(
-                            PlantCategory.ALL to dto.counts.all,
-                            PlantCategory.TREES to dto.counts.trees,
-                            PlantCategory.SHRUBS to dto.counts.shrubs,
-                            PlantCategory.GROUNDCOVER to dto.counts.groundcover,
-                        ),
-                        plants = dto.plants.map { it.toUi() },
-                    )
-                }
-            }
+    private fun initialState(): PlantRecommendationsUiState {
+        if (!repository.isLoggedIn) return PlantRecommendationsUiState()
+        val cached = repository.plantRecommendations.value
+        return if (cached != null) {
+            cached.toUiState()
+        } else {
+            PlantRecommendationsUiState(
+                profileSummary = "",
+                categoryCounts = mapOf(
+                    PlantCategory.ALL to 0,
+                    PlantCategory.TREES to 0,
+                    PlantCategory.SHRUBS to 0,
+                    PlantCategory.GROUNDCOVER to 0,
+                ),
+                plants = emptyList(),
+                isLoading = true,
+            )
         }
     }
+
+    fun refresh() {
+        viewModelScope.launch {
+            if (_uiState.value.plants.isEmpty()) {
+                _uiState.update { it.copy(isLoading = true) }
+            }
+            repository.getPlantRecommendations("all").onSuccess { dto ->
+                _uiState.update { state ->
+                    dto.toUiState(selectedCategory = state.selectedCategory, isGenerating = state.isGenerating)
+                }
+            }
+            _uiState.update { it.copy(isLoading = false) }
+        }
+    }
+
+    private fun com.example.mobileapp.data.remote.dto.PlantRecommendationsDto.toUiState(
+        selectedCategory: PlantCategory = PlantCategory.ALL,
+        isGenerating: Boolean = false,
+    ): PlantRecommendationsUiState = PlantRecommendationsUiState(
+        selectedCategory = selectedCategory,
+        profileSummary = profileSummary,
+        categoryCounts = mapOf(
+            PlantCategory.ALL to counts.all,
+            PlantCategory.TREES to counts.trees,
+            PlantCategory.SHRUBS to counts.shrubs,
+            PlantCategory.GROUNDCOVER to counts.groundcover,
+        ),
+        plants = plants.map { it.toUi() },
+        isLoading = false,
+        isGenerating = isGenerating,
+    )
 
     fun onCategorySelect(category: PlantCategory) {
         _uiState.update { it.copy(selectedCategory = category) }

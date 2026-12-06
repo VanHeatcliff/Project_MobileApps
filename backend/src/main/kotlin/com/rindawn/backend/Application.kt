@@ -17,7 +17,6 @@ import com.rindawn.backend.plants.PlantService
 import com.rindawn.backend.profile.ProfileService
 import com.rindawn.backend.quota.QuotaService
 import com.rindawn.backend.routes.configureRouting
-import com.rindawn.backend.seeder.DatasetSeeder
 import com.rindawn.backend.storage.FileStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -39,7 +38,6 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 
@@ -48,19 +46,6 @@ private val log = LoggerFactory.getLogger("RindawnBackend")
 fun main(args: Array<String>) {
     val config = AppConfig.load()
     DatabaseFactory.init(config.db)
-
-    // Mode CLI: `gradlew seed` -> import dataset lalu keluar.
-    if (args.contains("seed")) {
-        runBlocking {
-            val report = DatasetSeeder(config.datasetDir).seedAll()
-            log.info("Selesai seed: $report")
-        }
-        return
-    }
-
-    if (config.seedOnStart) {
-        runBlocking { DatasetSeeder(config.datasetDir).seedAll() }
-    }
 
     log.info(
         "Menjalankan Rindawn Backend di http://0.0.0.0:${config.port} " +
@@ -135,10 +120,10 @@ fun Application.module(config: AppConfig) {
     }
 
     val storage = FileStorage(config.storageDir, config.datasetDir, config.publicBaseUrl)
-    val catalog = CatalogRepository(storage)
+    val catalog = CatalogRepository()
     val authService = AuthService(jwtService, GoogleTokenVerifier(httpClient, config.googleClientId))
-    val profileService = ProfileService()
-    val quotaService = QuotaService(config.aiDailyQuota, config.timezone)
+    val profileService = ProfileService(config.timezone)
+    val quotaService = QuotaService(config.timezone)
     val imageGenerator: ImageGenerator = when (config.imageProvider) {
         "huggingface" -> HuggingFaceImageClient(httpClient, config.huggingFace)
         else -> CloudflareImageClient(httpClient, config.cloudflare)

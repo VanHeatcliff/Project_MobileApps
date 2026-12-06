@@ -196,31 +196,17 @@ Sesuai pilihan arsitektur, model NLP yang dilatih di Python/Google Colab diekspo
 
 ---
 
-## 5. Skema Database PostgreSQL (ERD)
+## 5. Skema Database PostgreSQL (Supabase Rindawn)
 
-Skema lengkap ditulis dalam migrasi Flyway [V1__init_schema.sql](file:///d:/project/Project_MobileApps/backend/src/main/resources/db/migration/V1__init_schema.sql) dan dijalankan otomatis setiap server start.
+Back End Ktor terhubung 100% langsung ke database **Supabase Rindawn** yang sudah berisi seluruh dataset master (175 tanaman + foto Supabase Storage, 44 toko tanaman, 889 relasi stok, 19 kontraktor, dan 10 gaya taman).
 
-```mermaid
-erDiagram
-    users ||--o{ refresh_tokens : has
-    users ||--o| garden_profiles : has
-    users ||--o| ai_quotas : has
-    users ||--o{ garden_designs : creates
-    users ||--o{ user_selected_plants : selects
-    users ||--o{ partner_leads : sends
-
-    garden_designs ||--o{ garden_design_plants : includes
-    plants ||--o{ garden_design_plants : included_in
-    plants ||--o{ user_selected_plants : selected_by
-
-    nurseries ||--o{ nursery_inventory : stocks
-    plants ||--o{ nursery_inventory : stocked_at
-
-    garden_designs ||--o{ partner_leads : referenced_in
-```
-
-> [!NOTE]
-> Jika dataset partner berkembang menjadi ribuan titik, Anda dapat menambahkan ekstensi PostgreSQL **PostGIS** (`CREATE EXTENSION postgis;`) pada migrasi `V2__postgis.sql` untuk indeks spasial `GIST` tanpa mengubah kontrak API.
+- **Tabel utama (sudah ada di Supabase, tidak ditimpa oleh Back End):**
+  - Master dataset: `tanaman` (175), `penjual` (44), `tanaman_penjual` (889), `kontraktor` (19), `gaya` (10), `dataset_version`
+  - Operasional user: `users`, `profil_pengguna` (profil taman JSONB + tier + kuota harian), `desain_tersimpan`, `klik_kontak`, `langganan_simulasi`, `percakapan_ai`, `pesan_ai`
+- **Tabel pendukung (dibuat otomatis secara aman lewat `CREATE TABLE IF NOT EXISTS` di [DatabaseFactory.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/db/DatabaseFactory.kt)):**
+  - `refresh_tokens` (rotasi refresh token JWT)
+  - `user_selected_plants` (pilihan tombol `+` di `PlantRecommendationsScreen`, mereferensi `tanaman.plant_id`)
+- Mapping Exposed ORM ada di [Tables.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/db/Tables.kt) dan [CatalogRepository.kt](file:///d:/project/Project_MobileApps/backend/src/main/kotlin/com/rindawn/backend/catalog/CatalogRepository.kt).
 
 ---
 

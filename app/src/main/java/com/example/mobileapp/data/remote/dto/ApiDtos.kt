@@ -50,7 +50,14 @@ data class GardenProfileDto(
 
 // ---------- Quota ----------
 @Serializable
-data class QuotaDto(val quotaRemaining: Int, val quotaTotal: Int, val resetAt: String)
+data class QuotaDto(
+    val quotaRemaining: Int,
+    val quotaTotal: Int,
+    val resetAt: String,
+    val promptRemaining: Int = 0,
+    val promptTotal: Int = 6,
+    val tier: String = "free",
+)
 
 // ---------- NLP Key Points (On-Device TFLite / Rules) ----------
 @Serializable
@@ -60,6 +67,10 @@ data class ExtractedKeyPointsDto(
     val style: String? = null,
     val maintenance: String? = null,
     val size: String? = null,
+    val ukuranM2: Double? = null,
+    val amanAnak: Boolean? = null,
+    val amanHewan: Boolean? = null,
+    val iklim: String? = null,
     val plantTraits: List<String> = emptyList(),
     val confidence: Double? = null,
     val source: String? = null,
@@ -177,7 +188,12 @@ data class PartnerRecommendationsDto(
 )
 
 @Serializable
-data class ContactPartnerRequestDto(val designId: String? = null, val message: String? = null)
+data class ContactPartnerRequestDto(
+    val designId: String? = null,
+    val plantId: String? = null,
+    val asalKlik: String? = null,
+    val message: String? = null,
+)
 
 @Serializable
 data class ContactPartnerResponseDto(

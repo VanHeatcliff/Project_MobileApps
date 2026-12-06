@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.components.RindawnLoadingBanner
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
@@ -133,6 +134,11 @@ fun PartnerRecommendationsScreen(
                 verticalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 // 01 Garden Contractors
+                RindawnLoadingBanner(
+                    visible = state.isLoading,
+                    message = "Memuat mitra di sekitar...",
+                )
+
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     PartnerSectionHeader(
                         number = stringResource(R.string.partners_sec1_num),

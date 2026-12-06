@@ -86,6 +86,26 @@ class NarrativeKeyPointExtractor @Inject constructor(
             else -> null
         }
 
+        val ukuranM2 = M2_REGEX.find(text)?.groupValues?.getOrNull(1)?.replace(',', '.')?.toDoubleOrNull()
+
+        val amanAnak = if (text.containsAny("ramah anak", "aman anak", "kids friendly", "kid friendly", "child safe", "anak-anak", "balita")) {
+            true
+        } else {
+            null
+        }
+
+        val amanHewan = if (text.containsAny("ramah hewan", "aman hewan", "pet friendly", "pet safe", "kucing", "anjing", "hewan peliharaan")) {
+            true
+        } else {
+            null
+        }
+
+        val iklim = when {
+            text.containsAny("dataran tinggi", "sejuk", "dingin", "pegunungan", "highland", "cool climate", "batu", "lembang", "puncak") -> "highland"
+            text.containsAny("dataran rendah", "panas", "lowland", "hot climate", "pesisir") -> "lowland"
+            else -> null
+        }
+
         val traits = buildList {
             if (text.containsAny("flower", "bloom", "bunga", "berbunga")) add("flowering")
             if (text.containsAny("fragrant", "wangi", "harum", "scented")) add("fragrant")
@@ -104,6 +124,10 @@ class NarrativeKeyPointExtractor @Inject constructor(
             style = style,
             maintenance = maintenance,
             size = size,
+            ukuranM2 = ukuranM2,
+            amanAnak = amanAnak,
+            amanHewan = amanHewan,
+            iklim = iklim,
             plantTraits = traits,
             confidence = 0.75,
             source = "rules",
@@ -114,5 +138,6 @@ class NarrativeKeyPointExtractor @Inject constructor(
 
     companion object {
         const val MODEL_FILE = "garden_nlp.tflite"
+        private val M2_REGEX = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:m2|m²|meter)", RegexOption.IGNORE_CASE)
     }
 }

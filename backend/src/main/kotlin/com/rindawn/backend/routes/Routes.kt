@@ -108,9 +108,17 @@ fun Application.configureRouting(
                     }
                 }
 
-                // Kuota AI harian
+                // Kuota AI harian & simulasi langganan Pro (demo)
                 get("/ai/quota") {
                     call.respond(quotaService.get(call.userId()))
+                }
+                route("/subscription") {
+                    post("/simulate-upgrade") {
+                        call.respond(quotaService.simulateUpgrade(call.userId()))
+                    }
+                    post("/simulate-downgrade") {
+                        call.respond(quotaService.simulateDowngrade(call.userId()))
+                    }
                 }
 
                 // Desain taman
@@ -162,6 +170,11 @@ fun Application.configureRouting(
                     get("/{plantId}") {
                         val plantId = call.parameters["plantId"] ?: throw ApiException.badRequest("plantId kosong.")
                         call.respond(plantService.detail(call.userId(), plantId))
+                    }
+                    get("/{plantId}/sellers") {
+                        val plantId = call.parameters["plantId"] ?: throw ApiException.badRequest("plantId kosong.")
+                        val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 30) ?: 10
+                        call.respond(plantService.sellers(plantId, limit))
                     }
                 }
 

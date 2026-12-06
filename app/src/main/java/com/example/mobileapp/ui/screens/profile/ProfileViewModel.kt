@@ -19,9 +19,11 @@ data class ProfileUiState(
     val avatarUrl: String? = null,
     val savedDesignsCount: Int = 0,
     val myPlantsCount: Int = 0,
-    val aiTokensLeft: Int = 12,
+    val aiTokensLeft: Int = 3,
+    val isPro: Boolean = false,
     val profileTags: List<String> = emptyList(),
     val careRemindersEnabled: Boolean = true,
+    val isLoading: Boolean = false,
 )
 
 @HiltViewModel
@@ -66,6 +68,7 @@ class ProfileViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
             val meDeferred = async { repository.getMe() }
             val profileDeferred = async { repository.getGardenProfile() }
             val savedDeferred = async { repository.getSavedDesigns() }
@@ -79,6 +82,8 @@ class ProfileViewModel @Inject constructor(
             val quota = quotaDeferred.await().getOrNull()
 
             _uiState.update { state ->
+                val pro = quota?.tier?.let { it.equals("paid", ignoreCase = true) || it.equals("pro", ignoreCase = true) }
+                    ?: state.isPro
                 state.copy(
                     fullName = me?.name ?: state.fullName,
                     email = me?.email ?: state.email,
@@ -86,8 +91,34 @@ class ProfileViewModel @Inject constructor(
                     savedDesignsCount = savedDesigns?.size ?: state.savedDesignsCount,
                     myPlantsCount = selectedPlants?.size ?: state.myPlantsCount,
                     aiTokensLeft = quota?.quotaRemaining ?: state.aiTokensLeft,
+                    isPro = pro,
                     profileTags = gardenProfile?.toDisplayTags() ?: state.profileTags,
+                    isLoading = false,
                 )
+            }
+        }
+    }
+
+    fun onUpgradeToPro() {
+        viewModelScope.launch {
+            if (repository.isLoggedIn) {
+                repository.simulateUpgradeToPro()
+                    .onSuccess { q -> _uiState.update { it.copy(isPro = true, aiTokensLeft = q.quotaRemaining) } }
+                    .onFailure { _uiState.update { it.copy(isPro = true, aiTokensLeft = 15) } }
+            } else {
+                _uiState.update { it.copy(isPro = true, aiTokensLeft = 15) }
+            }
+        }
+    }
+
+    fun onDowngradeToFree() {
+        viewModelScope.launch {
+            if (repository.isLoggedIn) {
+                repository.simulateDowngradeToFree()
+                    .onSuccess { q -> _uiState.update { it.copy(isPro = false, aiTokensLeft = q.quotaRemaining) } }
+                    .onFailure { _uiState.update { it.copy(isPro = false, aiTokensLeft = 3) } }
+            } else {
+                _uiState.update { it.copy(isPro = false, aiTokensLeft = 3) }
             }
         }
     }

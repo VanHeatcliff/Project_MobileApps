@@ -1,13 +1,21 @@
 package com.example.mobileapp.ui.screens.results
 
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,13 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,18 +52,21 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
-import coil.compose.SubcomposeAsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +76,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
@@ -76,11 +86,14 @@ import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
 import com.example.mobileapp.ui.theme.RindawnGreen
 import com.example.mobileapp.ui.theme.RindawnHeadline
-import com.example.mobileapp.ui.theme.RindawnHeroGradientBottom
 import com.example.mobileapp.ui.theme.RindawnInk
 import com.example.mobileapp.ui.theme.RindawnInkSecondary
 import com.example.mobileapp.ui.theme.RindawnPlantCard
 import com.example.mobileapp.ui.theme.RindawnSageLight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URL
 
 @Composable
 fun GardenResultsRoute(
@@ -90,8 +103,31 @@ fun GardenResultsRoute(
     viewModel: GardenResultsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isDownloading by remember { mutableStateOf(false) }
+
     GardenResultsScreen(
         state = state,
+        isDownloading = isDownloading,
+        onDownloadImage = {
+            if (!isDownloading) {
+                isDownloading = true
+                scope.launch {
+                    val saved = saveGardenImageToGallery(
+                        context = context,
+                        imageUrl = state.heroImageUrl,
+                        title = state.title,
+                    )
+                    isDownloading = false
+                    Toast.makeText(
+                        context,
+                        if (saved) "Gambar berhasil disimpan ke Galeri" else "Gagal menyimpan gambar",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        },
         onToggleSave = viewModel::onToggleSave,
         onSelectHistoryDesign = viewModel::onSelectHistoryDesign,
         onRegenerate = onRegenerate,
@@ -100,10 +136,49 @@ fun GardenResultsRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private suspend fun saveGardenImageToGallery(
+    context: Context,
+    imageUrl: String?,
+    title: String,
+): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val bitmap: Bitmap = if (!imageUrl.isNullOrBlank()) {
+            URL(imageUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                ?: return@runCatching false
+        } else {
+            BitmapFactory.decodeResource(context.resources, R.drawable.design_result_hero)
+                ?: return@runCatching false
+        }
+        val safeName = title.replace(Regex("[^A-Za-z0-9]+"), "_").take(30).ifBlank { "Rindawn_Garden" }
+        val filename = "${safeName}_${System.currentTimeMillis()}.jpg"
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Rindawn")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return@runCatching false
+        resolver.openOutputStream(uri)?.use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        } ?: return@runCatching false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        }
+        true
+    }.getOrDefault(false)
+}
+
 @Composable
 fun GardenResultsScreen(
     state: GardenResultsUiState,
+    isDownloading: Boolean = false,
+    onDownloadImage: () -> Unit = {},
     onToggleSave: () -> Unit,
     onSelectHistoryDesign: (String) -> Unit = {},
     onRegenerate: () -> Unit,
@@ -127,171 +202,218 @@ fun GardenResultsScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Hero Card
+            // Top Green Hero Card matching the new Garden Design Results layout
             Surface(
                 color = RindawnGreen,
                 shape = RoundedCornerShape(bottomEnd = 44.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Hero Image + Gradient + Badge
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(256.dp),
-                    ) {
-                        if (!state.heroImageUrl.isNullOrBlank()) {
-                            SubcomposeAsyncImage(
-                                model = state.heroImageUrl,
-                                contentDescription = state.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                                loading = {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(RindawnGreen),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            CircularProgressIndicator(
-                                                color = RindawnHeadline,
-                                                strokeWidth = 3.dp,
-                                                modifier = Modifier.size(32.dp),
-                                            )
-                                            Text(
-                                                text = "Memuat foto taman AI...",
-                                                color = RindawnCream,
-                                                fontFamily = Poppins,
-                                                fontSize = 12.sp,
-                                            )
-                                        }
-                                    }
-                                },
-                                error = {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.design_result_hero),
-                                        contentDescription = state.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                },
-                            )
-                        } else if (state.isLoading) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(RindawnGreen),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    color = RindawnHeadline,
-                                    strokeWidth = 3.dp,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            }
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.design_result_hero),
-                                contentDescription = state.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to Color.Transparent,
-                                            0.5f to RindawnHeroGradientBottom.copy(alpha = 0.30f),
-                                            1.0f to RindawnGreen,
-                                        ),
-                                    ),
-                                ),
-                        )
-                        Surface(
-                            color = RindawnCream.copy(alpha = 0.90f),
-                            shape = RoundedCornerShape(16.dp),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                                .padding(start = 16.dp, top = 16.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = RindawnGreen,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = stringResource(R.string.results_badge),
-                                    color = RindawnGreen,
-                                    fontFamily = Poppins,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
-                                    letterSpacing = 0.04.em,
-                                )
-                            }
-                        }
-                    }
-
-                    // Design Summary & Actions
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 560.dp)
-                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
+                            .widthIn(max = 560.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        // Title & Subtitle at the top
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = state.title,
+                                text = state.title.replace("\n", " "),
                                 color = RindawnHeadline,
                                 fontFamily = Poppins,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 32.sp,
-                                lineHeight = 36.sp,
-                                letterSpacing = (-0.0124).em,
+                                fontSize = 26.sp,
+                                lineHeight = 32.sp,
+                                letterSpacing = (-0.012).em,
                             )
                             Text(
                                 text = state.subtitle,
                                 color = RindawnSageLight,
                                 fontFamily = Poppins,
                                 fontWeight = FontWeight.Normal,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.005.em,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
                             )
                         }
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // Rounded Garden AI Photo Card with top-left AI Curated Design pill
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(300.dp)
+                                .clip(RoundedCornerShape(24.dp)),
                         ) {
-                            DesignTagPill(icon = Icons.Rounded.Spa, text = state.styleTag)
-                            DesignTagPill(icon = Icons.Rounded.WbTwilight, text = state.lightTag)
-                            DesignTagPill(icon = Icons.Rounded.WaterDrop, text = state.maintenanceTag)
+                            if (!state.heroImageUrl.isNullOrBlank()) {
+                                SubcomposeAsyncImage(
+                                    model = state.heroImageUrl,
+                                    contentDescription = state.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                    loading = {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(RindawnGreen.copy(alpha = 0.7f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    color = RindawnHeadline,
+                                                    strokeWidth = 3.dp,
+                                                    modifier = Modifier.size(32.dp),
+                                                )
+                                                Text(
+                                                    text = "Memuat foto taman AI...",
+                                                    color = RindawnCream,
+                                                    fontFamily = Poppins,
+                                                    fontSize = 12.sp,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    error = {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.design_result_hero),
+                                            contentDescription = state.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    },
+                                )
+                            } else if (state.isLoading) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(RindawnGreen.copy(alpha = 0.7f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = RindawnHeadline,
+                                        strokeWidth = 3.dp,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                }
+                            } else {
+                                Image(
+                                    painter = painterResource(id = R.drawable.design_result_hero),
+                                    contentDescription = state.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
+                            Surface(
+                                color = RindawnCream.copy(alpha = 0.92f),
+                                shape = CircleShape,
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(14.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = RindawnGreen,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.results_badge),
+                                        color = RindawnInk,
+                                        fontFamily = Poppins,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        lineHeight = 14.sp,
+                                    )
+                                }
+                            }
                         }
 
-                        Column(
-                            modifier = Modifier.padding(top = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // Full-width translucent Download Image button
+                        OutlinedButton(
+                            onClick = onDownloadImage,
+                            enabled = !isDownloading,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, RindawnSageLight.copy(alpha = 0.45f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.14f),
+                                contentColor = RindawnCream,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
                         ) {
+                            if (isDownloading) {
+                                CircularProgressIndicator(
+                                    color = RindawnCream,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Menyimpan gambar...",
+                                    fontFamily = Poppins,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Unduh Gambar",
+                                    fontFamily = Poppins,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+
+                        // Regenerate Design (left) + Save to My Garden (right)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            TextButton(
+                                onClick = onRegenerate,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = RindawnCream,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.results_regenerate),
+                                    color = RindawnCream,
+                                    fontFamily = Poppins,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
                             Button(
                                 onClick = onToggleSave,
                                 shape = RoundedCornerShape(16.dp),
@@ -299,89 +421,23 @@ fun GardenResultsScreen(
                                     containerColor = RindawnCream,
                                     contentColor = RindawnGreen,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.height(46.dp),
                             ) {
                                 Icon(
                                     imageVector = if (state.isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(if (state.isSaved) R.string.results_saved else R.string.results_save),
                                     fontFamily = Poppins,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    letterSpacing = 0.02.em,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = onRegenerate,
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, RindawnSageLight.copy(alpha = 0.45f)),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = RindawnGreen,
-                                        contentColor = RindawnCream,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.results_regenerate),
-                                        fontFamily = Poppins,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-
-                                Button(
-                                    onClick = onViewPlantDetails,
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = RindawnSageLight,
-                                        contentColor = RindawnInkSecondary,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Eco,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.results_view_details),
-                                        fontFamily = Poppins,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
                             }
                         }
                     }
@@ -425,6 +481,9 @@ fun GardenResultsScreen(
                     Surface(
                         color = RindawnSageLight,
                         shape = CircleShape,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onViewPlantDetails),
                     ) {
                         Text(
                             text = stringResource(R.string.results_species_count, state.plants.size),
@@ -439,7 +498,7 @@ fun GardenResultsScreen(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     state.plants.forEach { plant ->
                         IncludedPlantCard(plant = plant)
                     }
@@ -530,39 +589,6 @@ fun GardenResultsScreen(
 }
 
 @Composable
-private fun DesignTagPill(
-    icon: ImageVector,
-    text: String,
-) {
-    Surface(
-        color = RindawnSageLight,
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = RindawnInkSecondary,
-                modifier = Modifier.size(12.dp),
-            )
-            Text(
-                text = text,
-                color = RindawnInkSecondary,
-                fontFamily = Poppins,
-                fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                letterSpacing = 0.04.em,
-            )
-        }
-    }
-}
-
-@Composable
 private fun IncludedPlantCard(plant: RecommendedPlantUi) {
     Surface(
         color = RindawnPlantCard,
@@ -572,9 +598,9 @@ private fun IncludedPlantCard(plant: RecommendedPlantUi) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!plant.imageUrl.isNullOrBlank()) {
                 AsyncImage(
@@ -628,8 +654,8 @@ private fun IncludedPlantCard(plant: RecommendedPlantUi) {
                         color = RindawnInk,
                         fontFamily = Poppins,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        lineHeight = 24.sp,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
                     )
                 }
 
@@ -684,7 +710,6 @@ private fun PlantMetaItem(
 }
 
 @Preview(name = "Standard Phone", widthDp = 390, heightDp = 1180, showBackground = true)
-@Preview(name = "Tablet", widthDp = 800, heightDp = 1200, showBackground = true)
 @Composable
 private fun GardenResultsPreview() {
     GardenPlannerTheme {

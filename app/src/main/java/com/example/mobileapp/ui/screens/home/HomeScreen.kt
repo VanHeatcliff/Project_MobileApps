@@ -55,6 +55,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -78,6 +81,8 @@ import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.components.GeneratingGardenOverlay
+import com.example.mobileapp.ui.components.RindawnProDialog
+import com.example.mobileapp.ui.components.ZeroTokenUpgradeSnackbar
 import java.io.ByteArrayOutputStream
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
@@ -122,6 +127,9 @@ fun HomeRoute(
         onGenerateClick = {
             viewModel.onGenerateClick(onGenerated = onDesignGenerated)
         },
+        onClearResumedConversation = viewModel::onClearResumedConversation,
+        onUpgradeToPro = viewModel::onUpgradeToPro,
+        onDowngradeToFree = viewModel::onDowngradeToFree,
         onTabSelected = onTabSelected,
     )
 }
@@ -155,9 +163,14 @@ fun HomeScreen(
     onPhotoClick: () -> Unit,
     onGenerateClick: () -> Unit,
     onClearPhoto: () -> Unit = {},
+    onClearResumedConversation: () -> Unit = {},
+    onUpgradeToPro: () -> Unit = {},
+    onDowngradeToFree: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit = {},
 ) {
     val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var showProDialog by remember { mutableStateOf(false) }
+    var snackbarDismissed by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -182,6 +195,7 @@ fun HomeScreen(
                 DesignerHeader(
                     quotaRemaining = state.quotaRemaining,
                     isCompactWidth = isCompactWidth,
+                    onTokenPillClick = { showProDialog = true },
                 )
 
                 Column(
@@ -192,6 +206,90 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     BotanistGreetingCard()
+
+                    // Resumed AI Conversation History (when user taps "Lanjutkan" in History)
+                    state.resumedConversation?.let { conv ->
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Melanjutkan: ${conv.title}",
+                                    color = RindawnGreen,
+                                    fontFamily = Poppins,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                )
+                                Text(
+                                    text = "Chat baru",
+                                    color = RindawnInkSecondary,
+                                    fontFamily = Poppins,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.clickable(onClick = onClearResumedConversation),
+                                )
+                            }
+
+                            // Previous user prompt bubble
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Surface(
+                                    color = RindawnGreen,
+                                    shape = RoundedCornerShape(
+                                        topStart = 20.dp,
+                                        topEnd = 20.dp,
+                                        bottomStart = 20.dp,
+                                        bottomEnd = 6.dp,
+                                    ),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .widthIn(max = 290.dp),
+                                ) {
+                                    Text(
+                                        text = conv.userPrompt,
+                                        color = RindawnCream,
+                                        fontFamily = Poppins,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+
+                            // Previous botanist response bubble
+                            Surface(
+                                color = RindawnBotanistBubble,
+                                shape = RoundedCornerShape(
+                                    topStart = 20.dp,
+                                    topEnd = 20.dp,
+                                    bottomStart = 6.dp,
+                                    bottomEnd = 20.dp,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.designer_botanist_name),
+                                        color = RindawnGreen,
+                                        fontFamily = Poppins,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
+                                    )
+                                    Text(
+                                        text = conv.botanistReply,
+                                        color = RindawnInk,
+                                        fontFamily = Poppins,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // Mood Chips Section
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -279,8 +377,25 @@ fun HomeScreen(
             }
         }
 
+        ZeroTokenUpgradeSnackbar(
+            visible = state.quotaRemaining == 0 && !snackbarDismissed && !state.isGenerating,
+            onUpgradeClick = { showProDialog = true },
+            onDismiss = { snackbarDismissed = true },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
         if (state.isGenerating) {
             GeneratingGardenOverlay()
+        }
+
+        if (showProDialog) {
+            RindawnProDialog(
+                currentTokens = state.quotaRemaining,
+                isPro = state.isPro,
+                onDismiss = { showProDialog = false },
+                onUpgradeConfirmed = onUpgradeToPro,
+                onDowngradeConfirmed = onDowngradeToFree,
+            )
         }
     }
 }
@@ -289,6 +404,7 @@ fun HomeScreen(
 private fun DesignerHeader(
     quotaRemaining: Int,
     isCompactWidth: Boolean,
+    onTokenPillClick: () -> Unit = {},
 ) {
     Surface(
         color = RindawnGreen,
@@ -326,6 +442,9 @@ private fun DesignerHeader(
                     shape = CircleShape,
                     border = BorderStroke(1.dp, RindawnSageLight.copy(alpha = 0.35f)),
                     shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onTokenPillClick),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

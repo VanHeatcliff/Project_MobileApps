@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -445,6 +446,7 @@ fun GardenPreferencesScreen(
             ) {
                 Button(
                     onClick = onContinue,
+                    enabled = !state.isSaving,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RindawnGreen,
@@ -455,21 +457,37 @@ fun GardenPreferencesScreen(
                         .fillMaxWidth()
                         .height(48.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.pref_continue),
-                        fontFamily = Poppins,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        letterSpacing = 0.02.em,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_arrow_forward),
-                        contentDescription = null,
-                        tint = RindawnCream,
-                        modifier = Modifier.size(12.dp),
-                    )
+                    if (state.isSaving) {
+                        CircularProgressIndicator(
+                            color = RindawnCream,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Menyimpan...",
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.pref_continue),
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            letterSpacing = 0.02.em,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_arrow_forward),
+                            contentDescription = null,
+                            tint = RindawnCream,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
                 }
 
                 TextButton(onClick = onSkip) {

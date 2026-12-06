@@ -78,7 +78,7 @@ object DesignComposer {
         )
     }
 
-    /** Prompt untuk model gambar Gemini. */
+    /** Prompt untuk model gambar AI (FLUX / SDXL) — ketat hanya merender tanaman yang masuk daftar Included Plants. */
     fun imagePrompt(
         description: String,
         ctx: MatchContext,
@@ -86,30 +86,39 @@ object DesignComposer {
         plants: List<PlantRecord>,
         hasSourcePhoto: Boolean,
     ): String {
-        val plantList = plants.take(6).joinToString(", ") { p ->
-            p.scientificName?.let { "${p.name} ($it)" } ?: p.name
-        }
-        val place = if (ctx.location == "indoor") "indoor garden / indoor plant corner" else "outdoor home garden"
+        val allowedPlants = plants.take(5)
+        val plantList = allowedPlants.mapIndexed { idx, p ->
+            val sci = p.scientificName?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+            val role = when (p.category) {
+                "trees" -> "tree"
+                "groundcover" -> "groundcover"
+                else -> "shrub"
+            }
+            "${idx + 1}. ${p.name}$sci [$role]"
+        }.joinToString("; ")
+
+        val place = if (ctx.location == "indoor") "indoor plant corner / indoor courtyard" else "residential outdoor home garden"
         val size = ctx.size?.let { "$it-sized " } ?: ""
-        val style = ctx.primaryStyle?.let { "$it style" } ?: "harmonious style"
+        val style = ctx.primaryStyle?.let { "$it style" } ?: "clean natural style"
         val light = when (ctx.sunlight) {
-            "full_sun" -> "bright full sun"
+            "full_sun" -> "bright natural full sunlight"
             "partial_shade" -> "soft dappled partial shade"
             "full_shade" -> "gentle full shade"
-            else -> "natural daylight"
+            else -> "soft natural daylight"
         }
-        val traits = keyPoints?.plantTraits?.takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " Emphasize: $it." } ?: ""
         val intro = if (hasSourcePhoto) {
-            "Redesign the garden space shown in the attached photo, keeping its layout, walls and perspective."
+            "Photorealistic garden redesign keeping the original layout and walls."
         } else {
-            "Create a photorealistic landscape design photograph."
+            "Photorealistic architectural landscape photograph."
         }
         return """
             $intro
-            A ${size}$place in $style, located in Indonesia (tropical climate), lit by $light.
-            Include these plants: $plantList.$traits
-            User wish: "${description.take(300)}".
-            Eye-level view, natural colors, high detail, realistic materials. No text, no watermark, no people.
+            A ${size}$place in $style in Indonesia, lit by $light.
+            STRICT PLANT LIST — populate the garden EXCLUSIVELY with ONLY these ${allowedPlants.size} exact plant species: $plantList.
+            CRITICAL CONSTRAINT: Do NOT add any other plant species, no extra trees, no unmentioned flowers, no random hedges, and no background jungle foliage outside the strict plant list above.
+            Fill remaining space only with clean non-plant hardscape materials (natural stone stepping path, gravel, wooden deck, ceramic planters, neat dark soil mulch, minimalist wall).
+            Layout mood reference: "${description.take(160)}".
+            Eye-level wide shot, realistic botanical accuracy, natural colors, crisp detail. No text, no watermark, no labels, no people.
         """.trimIndent()
     }
 }
