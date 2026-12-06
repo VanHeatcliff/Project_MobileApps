@@ -65,6 +65,7 @@ import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.components.GeneratingGardenOverlay
+import com.example.mobileapp.ui.components.RindawnLoadingBanner
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnAddIconDark
@@ -131,6 +132,11 @@ fun PlantRecommendationsScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 // Filter & Count Tabs
+                RindawnLoadingBanner(
+                    visible = state.isLoading,
+                    message = "Memuat rekomendasi tanaman...",
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

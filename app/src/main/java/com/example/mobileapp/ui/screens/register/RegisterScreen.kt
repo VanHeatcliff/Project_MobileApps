@@ -3,6 +3,7 @@ package com.example.mobileapp.ui.screens.register
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AuthOrDivider
 import com.example.mobileapp.ui.components.GoogleAuthButton
 import com.example.mobileapp.ui.components.RindawnAuthHeader
+import com.example.mobileapp.ui.components.RindawnLoadingOverlay
 import com.example.mobileapp.ui.components.RindawnPrimaryAuthButton
 import com.example.mobileapp.ui.components.rindawnTextFieldColors
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
@@ -89,14 +91,15 @@ fun RegisterScreen(
 ) {
     val focusManager = LocalFocusManager.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(RindawnCream)
-            .imePadding()
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(RindawnCream)
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         RindawnAuthHeader(
             eyebrow = stringResource(R.string.register_eyebrow),
             title = stringResource(R.string.register_title),
@@ -256,6 +259,7 @@ fun RegisterScreen(
 
             RindawnPrimaryAuthButton(
                 text = stringResource(R.string.register_submit),
+                isLoading = state.isLoading,
                 onClick = {
                     focusManager.clearFocus()
                     onSubmit()
@@ -264,7 +268,10 @@ fun RegisterScreen(
 
             AuthOrDivider()
 
-            GoogleAuthButton(onClick = onGoogleSignIn)
+            GoogleAuthButton(
+                onClick = onGoogleSignIn,
+                isLoading = state.isLoading,
+            )
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -291,6 +298,11 @@ fun RegisterScreen(
                         .padding(vertical = 4.dp),
                 )
             }
+        }
+        }
+
+        if (state.isLoading) {
+            RindawnLoadingOverlay(message = "Membuat akun...")
         }
     }
 }

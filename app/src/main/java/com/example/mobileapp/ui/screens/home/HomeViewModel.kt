@@ -2,6 +2,7 @@ package com.example.mobileapp.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mobileapp.data.repository.ConversationHistoryItem
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,10 +18,12 @@ data class HomeUiState(
     val description: String = "",
     val selectedMood: GardenMood? = null,
     val attachedPhotoBase64: String? = null,
-    val quotaRemaining: Int = 12,
-    val quotaTotal: Int = 12,
+    val quotaRemaining: Int = 3,
+    val quotaTotal: Int = 3,
+    val isPro: Boolean = false,
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
+    val resumedConversation: ConversationHistoryItem? = null,
 ) {
     val canGenerate: Boolean get() = description.isNotBlank() && quotaRemaining > 0 && !isGenerating
     val hasAttachedPhoto: Boolean get() = !attachedPhotoBase64.isNullOrBlank()
@@ -38,12 +41,60 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             repository.quota.collect { q ->
                 if (q != null) {
-                    _uiState.update { it.copy(quotaRemaining = q.quotaRemaining, quotaTotal = q.quotaTotal) }
+                    val pro = q.tier.equals("paid", ignoreCase = true) || q.tier.equals("pro", ignoreCase = true)
+                    _uiState.update {
+                        it.copy(
+                            quotaRemaining = q.quotaRemaining,
+                            quotaTotal = q.quotaTotal,
+                            isPro = pro,
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.resumedConversation.collect { conv ->
+                _uiState.update { state ->
+                    val matchedMood = conv?.mood?.let { apiMood ->
+                        GardenMood.entries.find { it.apiValue.equals(apiMood, ignoreCase = true) }
+                    }
+                    state.copy(
+                        resumedConversation = conv,
+                        selectedMood = matchedMood ?: state.selectedMood,
+                    )
                 }
             }
         }
         if (repository.isLoggedIn) {
             viewModelScope.launch { repository.refreshQuota() }
+        }
+    }
+
+    fun onClearResumedConversation() {
+        repository.clearResumedConversation()
+    }
+
+    fun onUpgradeToPro() {
+        viewModelScope.launch {
+            if (repository.isLoggedIn) {
+                repository.simulateUpgradeToPro().onFailure {
+                    _uiState.update { it.copy(isPro = true, quotaRemaining = 15, quotaTotal = 15) }
+                }
+            } else {
+                _uiState.update { it.copy(isPro = true, quotaRemaining = 15, quotaTotal = 15) }
+            }
+        }
+    }
+
+    fun onDowngradeToFree() {
+        viewModelScope.launch {
+            if (repository.isLoggedIn) {
+                repository.simulateDowngradeToFree().onFailure {
+                    _uiState.update { it.copy(isPro = false, quotaRemaining = 3, quotaTotal = 3) }
+                }
+            } else {
+                _uiState.update { it.copy(isPro = false, quotaRemaining = 3, quotaTotal = 3) }
+            }
         }
     }
 

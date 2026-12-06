@@ -45,6 +45,7 @@ import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AuthOrDivider
 import com.example.mobileapp.ui.components.GoogleAuthButton
 import com.example.mobileapp.ui.components.RindawnAuthHeader
+import com.example.mobileapp.ui.components.RindawnLoadingOverlay
 import com.example.mobileapp.ui.components.RindawnPrimaryAuthButton
 import com.example.mobileapp.ui.components.rindawnTextFieldColors
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
@@ -88,14 +89,15 @@ fun SignInScreen(
 ) {
     val focusManager = LocalFocusManager.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(RindawnCream)
-            .imePadding()
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(RindawnCream)
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         RindawnAuthHeader(
             eyebrow = stringResource(R.string.sign_in_eyebrow),
             title = stringResource(R.string.sign_in_title),
@@ -213,6 +215,7 @@ fun SignInScreen(
 
             RindawnPrimaryAuthButton(
                 text = stringResource(R.string.sign_in_submit),
+                isLoading = state.isLoading,
                 onClick = {
                     focusManager.clearFocus()
                     onSubmit()
@@ -221,7 +224,10 @@ fun SignInScreen(
 
             AuthOrDivider()
 
-            GoogleAuthButton(onClick = onGoogleSignIn)
+            GoogleAuthButton(
+                onClick = onGoogleSignIn,
+                isLoading = state.isLoading,
+            )
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -248,6 +254,11 @@ fun SignInScreen(
                         .padding(vertical = 4.dp),
                 )
             }
+        }
+        }
+
+        if (state.isLoading) {
+            RindawnLoadingOverlay(message = "Sedang masuk...")
         }
     }
 }

@@ -195,6 +195,20 @@
     <string name="partners_view_profile">Lihat Profil</string>
     <string name="partners_contact">Hubungi</string>
 
+    <!-- 07 Garden History -->
+    <string name="history_eyebrow">ARSIP ANDA</string>
+    <string name="history_title">Riwayat Taman</string>
+    <string name="history_subtitle">Tinjau kembali percakapan AI dan visualisasi taman yang pernah dibuat.</string>
+    <string name="history_filter_all">Semua (%1$d)</string>
+    <string name="history_filter_gardens">Taman Dihasilkan (%1$d)</string>
+    <string name="history_filter_chats">Percakapan AI (%1$d)</string>
+    <string name="history_sec1_num">01</string>
+    <string name="history_sec1_title">Taman Dihasilkan</string>
+    <string name="history_view_design">Lihat Desain \u2192</string>
+    <string name="history_sec2_num">02</string>
+    <string name="history_sec2_title">Percakapan AI</string>
+    <string name="history_resume">Lanjutkan</string>
+
     <!-- 06 Profile -->
     <string name="profile_eyebrow">AKUN ANDA</string>
     <string name="profile_title">Profil Taman</string>

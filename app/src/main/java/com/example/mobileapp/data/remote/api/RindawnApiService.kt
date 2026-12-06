@@ -57,9 +57,15 @@ interface RindawnApiService {
     @PUT("api/v1/users/me/garden-profile")
     suspend fun saveGardenProfile(@Body body: GardenProfileDto): GardenProfileDto
 
-    // ---------- AI Quota ----------
+    // ---------- AI Quota & Pro Subscription Simulation ----------
     @GET("api/v1/ai/quota")
     suspend fun getQuota(): QuotaDto
+
+    @POST("api/v1/subscription/simulate-upgrade")
+    suspend fun simulateUpgrade(): QuotaDto
+
+    @POST("api/v1/subscription/simulate-downgrade")
+    suspend fun simulateDowngrade(): QuotaDto
 
     // ---------- Garden Designs ----------
     @POST("api/v1/gardens/generate")

@@ -48,7 +48,14 @@ data class GardenProfileDto(
 
 // ---------- Quota ----------
 @Serializable
-data class QuotaDto(val quotaRemaining: Int, val quotaTotal: Int, val resetAt: String)
+data class QuotaDto(
+    val quotaRemaining: Int,
+    val quotaTotal: Int,
+    val resetAt: String,
+    val promptRemaining: Int = 0,
+    val promptTotal: Int = 6,
+    val tier: String = "free",
+)
 
 // ---------- Garden design ----------
 @Serializable
@@ -164,7 +171,27 @@ data class PartnerRecommendationsDto(
 )
 
 @Serializable
-data class ContactPartnerRequest(val designId: String? = null, val message: String? = null)
+data class ContactPartnerRequest(
+    val designId: String? = null,
+    val plantId: String? = null,
+    val asalKlik: String? = null, // hasil_desain | detail_tanaman | menu_partner
+    val message: String? = null,
+)
+
+@Serializable
+data class PlantSellerDto(
+    val id: String,
+    val name: String,
+    val address: String? = null,
+    val priceIdr: Int,
+    val stock: Int,
+    val unit: String = "pcs",
+    val productUrl: String? = null,
+    val referralCode: String? = null,
+    val statusMitra: String = "free",
+    val badge: String? = null,
+    val rating: String = "-",
+)
 
 @Serializable
 data class ContactPartnerResponse(val leadId: String, val whatsappUrl: String? = null, val phone: String? = null, val email: String? = null)

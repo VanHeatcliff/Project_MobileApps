@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -49,6 +50,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,6 +73,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.components.RindawnLoadingBanner
+import com.example.mobileapp.ui.components.RindawnProDialog
+import com.example.mobileapp.ui.components.ZeroTokenUpgradeSnackbar
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
@@ -101,6 +108,8 @@ fun ProfileRoute(
         onSignOut = {
             viewModel.signOut(onSignedOut)
         },
+        onUpgradeToPro = viewModel::onUpgradeToPro,
+        onDowngradeToFree = viewModel::onDowngradeToFree,
         onTabSelected = onTabSelected,
     )
 }
@@ -113,30 +122,37 @@ fun ProfileScreen(
     onEditPreferences: () -> Unit,
     onOpenHistory: () -> Unit,
     onSignOut: () -> Unit,
+    onUpgradeToPro: () -> Unit = {},
+    onDowngradeToFree: () -> Unit = {},
     onTabSelected: (BottomTab) -> Unit,
 ) {
-    Scaffold(
-        containerColor = RindawnCream,
-        bottomBar = {
-            AppBottomBar(
-                selected = BottomTab.Profile,
-                onSelect = onTabSelected,
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ProfileHeader(
-                fullName = state.fullName,
-                email = state.email,
-                avatarUrl = state.avatarUrl,
-            )
+    var showProDialog by remember { mutableStateOf(false) }
+    var snackbarDismissed by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = RindawnCream,
+            bottomBar = {
+                AppBottomBar(
+                    selected = BottomTab.Profile,
+                    onSelect = onTabSelected,
+                )
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+                    .consumeWindowInsets(innerPadding)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ProfileHeader(
+                    fullName = state.fullName,
+                    email = state.email,
+                    avatarUrl = state.avatarUrl,
+                    onUpgradeClick = { showProDialog = true },
+                )
 
             Column(
                 modifier = Modifier
@@ -146,6 +162,11 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 // Summary Stats Row
+                RindawnLoadingBanner(
+                    visible = state.isLoading,
+                    message = "Memperbarui profil...",
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -324,6 +345,24 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+        }
+
+        ZeroTokenUpgradeSnackbar(
+            visible = state.aiTokensLeft == 0 && !snackbarDismissed,
+            onUpgradeClick = { showProDialog = true },
+            onDismiss = { snackbarDismissed = true },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+
+        if (showProDialog) {
+            RindawnProDialog(
+                currentTokens = state.aiTokensLeft,
+                isPro = state.isPro,
+                onDismiss = { showProDialog = false },
+                onUpgradeConfirmed = onUpgradeToPro,
+                onDowngradeConfirmed = onDowngradeToFree,
+            )
+        }
     }
 }
 
@@ -332,6 +371,7 @@ private fun ProfileHeader(
     fullName: String,
     email: String,
     avatarUrl: String? = null,
+    onUpgradeClick: () -> Unit = {},
 ) {
     Surface(
         color = RindawnGreen,
@@ -415,6 +455,67 @@ private fun ProfileHeader(
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                         )
+                    }
+                }
+
+                // Upgrade Plan Recommendation Card right below profile photo
+                Surface(
+                    color = RindawnCream.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, RindawnHeadline.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onUpgradeClick),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(RindawnHeadline, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = RindawnInk,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Upgrade ke Rindawn Pro",
+                                color = RindawnHeadline,
+                                fontFamily = Poppins,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                            )
+                            Text(
+                                text = "+15 Token AI/hari & gambar HD",
+                                color = RindawnCream.copy(alpha = 0.9f),
+                                fontFamily = Poppins,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        }
+                        Surface(
+                            color = RindawnHeadline,
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                text = "Upgrade",
+                                color = RindawnInk,
+                                fontFamily = Poppins,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }

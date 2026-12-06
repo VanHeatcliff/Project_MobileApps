@@ -6,7 +6,7 @@ import com.rindawn.backend.common.AuthResponse
 import com.rindawn.backend.common.LoginRequest
 import com.rindawn.backend.common.RegisterRequest
 import com.rindawn.backend.common.UserDto
-import com.rindawn.backend.db.GardenProfiles
+import com.rindawn.backend.db.ProfilPengguna
 import com.rindawn.backend.db.RefreshTokens
 import com.rindawn.backend.db.Users
 import com.rindawn.backend.db.dbQuery
@@ -127,7 +127,8 @@ class AuthService(
                 it[createdAt] = Instant.now()
             }
             val user = Users.selectAll().where { Users.id eq userId }.single().toUserDto()
-            val hasProfile = GardenProfiles.selectAll().where { GardenProfiles.userId eq userId }.any()
+            val hasProfile = ProfilPengguna.selectAll().where { ProfilPengguna.userId eq userId }
+                .singleOrNull()?.get(ProfilPengguna.profilTaman) != null
             AuthResponse(
                 accessToken = jwt.createAccessToken(userId),
                 refreshToken = refresh,

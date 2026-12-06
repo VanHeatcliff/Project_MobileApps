@@ -79,10 +79,28 @@ class GardenResultsViewModel @Inject constructor(
     private val repository: RindawnRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(GardenResultsUiState())
+    private val _uiState = MutableStateFlow(initialState())
     val uiState: StateFlow<GardenResultsUiState> = _uiState.asStateFlow()
 
     private var savedDesignsCache: List<GardenDesignDto> = emptyList()
+
+    private fun initialState(): GardenResultsUiState {
+        if (!repository.isLoggedIn) return GardenResultsUiState()
+        val cached = repository.activeDesign.value
+        return if (cached != null) {
+            cached.toUiState(savedHistory = emptyList())
+        } else {
+            GardenResultsUiState(
+                title = "",
+                subtitle = "",
+                styleTag = "",
+                lightTag = "",
+                maintenanceTag = "",
+                plants = emptyList(),
+                isLoading = true,
+            )
+        }
+    }
 
     init {
         viewModelScope.launch {

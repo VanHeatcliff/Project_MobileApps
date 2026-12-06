@@ -38,6 +38,7 @@ data class SupplierPartnerUi(
 data class PartnerRecommendationsUiState(
     val contractors: List<ContractorPartnerUi> = defaultContractors(),
     val suppliers: List<SupplierPartnerUi> = defaultSuppliers(),
+    val isLoading: Boolean = false,
 ) {
     val totalPartners: Int get() = contractors.size + suppliers.size
 }
@@ -87,7 +88,7 @@ class PartnerRecommendationsViewModel @Inject constructor(
     private val repository: RindawnRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PartnerRecommendationsUiState())
+    private val _uiState = MutableStateFlow(initialState())
     val uiState: StateFlow<PartnerRecommendationsUiState> = _uiState.asStateFlow()
 
     init {
@@ -96,40 +97,62 @@ class PartnerRecommendationsViewModel @Inject constructor(
         }
     }
 
+    private fun initialState(): PartnerRecommendationsUiState {
+        if (!repository.isLoggedIn) return PartnerRecommendationsUiState()
+        val cached = repository.partnerRecommendations.value
+        return if (cached != null) {
+            cached.toUiState()
+        } else {
+            PartnerRecommendationsUiState(
+                contractors = emptyList(),
+                suppliers = emptyList(),
+                isLoading = true,
+            )
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
+            if (_uiState.value.contractors.isEmpty() && _uiState.value.suppliers.isEmpty()) {
+                _uiState.update { it.copy(isLoading = true) }
+            }
             repository.getPartnerRecommendations().onSuccess { dto ->
-                val contractorFallbacks = listOf(R.drawable.partner_verdant, R.drawable.partner_cedar)
-                val supplierFallbacks = listOf(R.drawable.partner_moss_meadow, R.drawable.partner_willamette)
-                _uiState.update {
-                    PartnerRecommendationsUiState(
-                        contractors = dto.contractors.mapIndexed { i, c ->
-                            ContractorPartnerUi(
-                                id = c.id,
-                                name = c.name,
-                                location = c.location,
-                                description = c.description,
-                                rating = c.rating,
-                                reviewCount = c.reviewCount,
-                                imageRes = contractorFallbacks[i % contractorFallbacks.size],
-                                imageUrl = resolveBackendImageUrl(c.imageUrl),
-                            )
-                        },
-                        suppliers = dto.suppliers.mapIndexed { i, s ->
-                            SupplierPartnerUi(
-                                id = s.id,
-                                name = s.name,
-                                stockBadge = s.stockBadge,
-                                rating = s.rating,
-                                subtitle = s.subtitle,
-                                imageRes = supplierFallbacks[i % supplierFallbacks.size],
-                                imageUrl = resolveBackendImageUrl(s.imageUrl),
-                            )
-                        },
-                    )
-                }
+                _uiState.value = dto.toUiState()
+            }.onFailure {
+                _uiState.update { it.copy(isLoading = false) }
             }
         }
+    }
+
+    private fun com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto.toUiState(): PartnerRecommendationsUiState {
+        val contractorFallbacks = listOf(R.drawable.partner_verdant, R.drawable.partner_cedar)
+        val supplierFallbacks = listOf(R.drawable.partner_moss_meadow, R.drawable.partner_willamette)
+        return PartnerRecommendationsUiState(
+            contractors = contractors.mapIndexed { i, c ->
+                ContractorPartnerUi(
+                    id = c.id,
+                    name = c.name,
+                    location = c.location,
+                    description = c.description,
+                    rating = c.rating,
+                    reviewCount = c.reviewCount,
+                    imageRes = contractorFallbacks[i % contractorFallbacks.size],
+                    imageUrl = resolveBackendImageUrl(c.imageUrl),
+                )
+            },
+            suppliers = suppliers.mapIndexed { i, s ->
+                SupplierPartnerUi(
+                    id = s.id,
+                    name = s.name,
+                    stockBadge = s.stockBadge,
+                    rating = s.rating,
+                    subtitle = s.subtitle,
+                    imageRes = supplierFallbacks[i % supplierFallbacks.size],
+                    imageUrl = resolveBackendImageUrl(s.imageUrl),
+                )
+            },
+            isLoading = false,
+        )
     }
 
     fun onContactPartner(partnerId: String, onOpenUrl: (String) -> Unit) {

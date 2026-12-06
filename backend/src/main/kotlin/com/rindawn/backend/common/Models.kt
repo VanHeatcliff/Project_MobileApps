@@ -3,9 +3,8 @@ package com.rindawn.backend.common
 import kotlinx.serialization.Serializable
 
 /**
- * Poin penting hasil ekstraksi narasi user oleh model NLP (TFLite) di Android.
- * Semua field opsional. Nilai enum mengikuti kontrak di laporan
- * `docs/reports/03-backend-database-dan-dataset.md`.
+ * Poin penting hasil ekstraksi narasi user oleh model NLP (TFLite / rules) di Android.
+ * Semua field opsional. Mendukung input untuk fungsi DB `rekomendasi_dari_keywords(jsonb)`.
  */
 @Serializable
 data class KeyPoints(
@@ -14,7 +13,11 @@ data class KeyPoints(
     val style: String? = null,          // tropical | minimalist | japanese | cottage | modern | elegant | natural
     val maintenance: String? = null,    // low | medium | high
     val size: String? = null,           // small | medium | large
-    val plantTraits: List<String> = emptyList(), // flowering, fragrant, air_purifying, ...
+    val ukuranM2: Double? = null,       // luas taman dalam m2 (opsional)
+    val amanAnak: Boolean? = null,      // true bila user minta ramah anak
+    val amanHewan: Boolean? = null,     // true bila user minta ramah hewan peliharaan
+    val iklim: String? = null,          // highland | lowland
+    val plantTraits: List<String> = emptyList(),
     val confidence: Double? = null,
     val source: String? = null,         // tflite | rules
 )
@@ -39,6 +42,7 @@ object Vocab {
     val MOODS = setOf("minimalist", "tropical", "japanese", "cottage", "modern")
     val STYLES = setOf("tropical", "minimalist", "japanese", "cottage", "modern", "elegant", "natural")
     val MAINTENANCE = setOf("low", "medium", "high")
+    val CLIMATES = setOf("highland", "lowland")
     val CATEGORIES = setOf("trees", "shrubs", "groundcover")
     val WATER = setOf("low", "moderate", "high")
     val PLACEMENTS = setOf("indoor", "outdoor", "both")

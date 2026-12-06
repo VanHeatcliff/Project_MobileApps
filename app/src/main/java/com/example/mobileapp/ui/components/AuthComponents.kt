@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -153,9 +154,11 @@ fun RindawnPrimaryAuthButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
 ) {
     Button(
         onClick = onClick,
+        enabled = !isLoading,
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = RindawnGreen,
@@ -166,14 +169,22 @@ fun RindawnPrimaryAuthButton(
             .fillMaxWidth()
             .height(52.dp),
     ) {
-        Text(
-            text = text,
-            fontFamily = Poppins,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            letterSpacing = 0.02.em,
-        )
+        if (isLoading) {
+            CircularProgressIndicator(
+                color = RindawnCream,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            Text(
+                text = text,
+                fontFamily = Poppins,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                letterSpacing = 0.02.em,
+            )
+        }
     }
 }
 
@@ -206,9 +217,11 @@ fun AuthOrDivider() {
 fun GoogleAuthButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = !isLoading,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, RindawnInputBorder),
         colors = ButtonDefaults.outlinedButtonColors(

@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.screens.history.HistoryRoute
 import com.example.mobileapp.ui.screens.home.HomeRoute
 import com.example.mobileapp.ui.screens.partners.PartnerRecommendationsRoute
 import com.example.mobileapp.ui.screens.plants.PlantRecommendationsRoute
@@ -22,6 +23,7 @@ object Routes {
     const val REGISTER = "register"
     const val GARDEN_PREFERENCES = "garden_preferences"
     const val HOME = "home"
+    const val HISTORY = "history"
     const val GARDEN_RESULTS = "garden_results"
     const val PLANT_RECOMMENDATIONS = "plant_recommendations"
     const val PARTNER_RECOMMENDATIONS = "partner_recommendations"
@@ -33,7 +35,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val navigateToTab: (BottomTab) -> Unit = { tab ->
         val targetRoute = when (tab) {
             BottomTab.Plants -> Routes.PLANT_RECOMMENDATIONS
-            BottomTab.History -> Routes.GARDEN_RESULTS
+            BottomTab.History -> Routes.HISTORY
             BottomTab.Designer -> Routes.GARDEN_PREFERENCES
             BottomTab.Partners -> Routes.PARTNER_RECOMMENDATIONS
             BottomTab.Profile -> Routes.PROFILE
@@ -92,6 +94,19 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 onProfileClick = { navigateToTab(BottomTab.Profile) },
                 onDesignGenerated = {
                     navController.navigate(Routes.GARDEN_RESULTS)
+                },
+            )
+        }
+        composable(Routes.HISTORY) {
+            HistoryRoute(
+                onTabSelected = navigateToTab,
+                onOpenDesignDetail = {
+                    navController.navigate(Routes.GARDEN_RESULTS)
+                },
+                onResumeConversation = {
+                    navController.navigate(Routes.HOME) {
+                        launchSingleTop = true
+                    }
                 },
             )
         }
