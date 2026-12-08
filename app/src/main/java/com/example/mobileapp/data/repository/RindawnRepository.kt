@@ -6,6 +6,7 @@ import com.example.mobileapp.data.remote.api.RindawnApiService
 import com.example.mobileapp.data.remote.dto.AuthResponseDto
 import com.example.mobileapp.data.remote.dto.ContactPartnerRequestDto
 import com.example.mobileapp.data.remote.dto.ContactPartnerResponseDto
+import com.example.mobileapp.data.remote.dto.CuratedPlantDto
 import com.example.mobileapp.data.remote.dto.ErrorResponseDto
 import com.example.mobileapp.data.remote.dto.GardenDesignDto
 import com.example.mobileapp.data.remote.dto.GardenProfileDto
@@ -14,6 +15,7 @@ import com.example.mobileapp.data.remote.dto.GoogleLoginRequestDto
 import com.example.mobileapp.data.remote.dto.LoginRequestDto
 import com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto
 import com.example.mobileapp.data.remote.dto.PlantRecommendationsDto
+import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.remote.dto.QuotaDto
 import com.example.mobileapp.data.remote.dto.RefreshRequestDto
 import com.example.mobileapp.data.remote.dto.RegisterRequestDto
@@ -224,6 +226,14 @@ class RindawnRepository @Inject constructor(
                 _plantRecommendations.value = dto
             }
         }
+    }
+
+    suspend fun getPlantDetail(plantId: String): Result<CuratedPlantDto> = safeCall {
+        api.getPlantDetail(plantId)
+    }
+
+    suspend fun getPlantSellers(plantId: String, limit: Int = 20): Result<List<PlantSellerDto>> = safeCall {
+        api.getPlantSellers(plantId = plantId, limit = limit)
     }
 
     suspend fun toggleSelectedPlant(plantId: String, add: Boolean): Result<List<String>> = safeCall {

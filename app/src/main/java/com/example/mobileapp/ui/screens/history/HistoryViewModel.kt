@@ -28,22 +28,24 @@ data class GeneratedGardenHistoryUi(
     val primaryTag: String,
     val secondaryTag: String,
     val heroImageUrl: String?,
-    @DrawableRes val fallbackImageRes: Int,
+    @DrawableRes val fallbackImageRes: Int? = null,
     val dto: GardenDesignDto,
 )
 
 data class HistoryUiState(
     val selectedFilter: HistoryFilter = HistoryFilter.ALL,
-    val gardens: List<GeneratedGardenHistoryUi> = defaultSampleGardens(),
-    val conversations: List<ConversationHistoryItem> = defaultSampleConversations(),
+    val gardens: List<GeneratedGardenHistoryUi> = emptyList(),
+    val conversations: List<ConversationHistoryItem> = emptyList(),
     val isLoading: Boolean = false,
 ) {
+    val showSkeleton: Boolean get() = isLoading && gardens.isEmpty() && conversations.isEmpty()
     val totalCount: Int get() = gardens.size + conversations.size
     val showGardens: Boolean get() = selectedFilter == HistoryFilter.ALL || selectedFilter == HistoryFilter.GARDENS
     val showChats: Boolean get() = selectedFilter == HistoryFilter.ALL || selectedFilter == HistoryFilter.CHATS
 }
 
-private fun defaultSampleGardens(): List<GeneratedGardenHistoryUi> {
+/** Data contoh KHUSUS untuk @Preview Android Studio. */
+internal fun previewHistoryGardens(): List<GeneratedGardenHistoryUi> {
     val dto1 = GardenDesignDto(
         designId = "sample_courtyard",
         title = "Taman Halaman Tenang & Asri",
@@ -111,7 +113,7 @@ private fun defaultSampleGardens(): List<GeneratedGardenHistoryUi> {
     )
 }
 
-private fun defaultSampleConversations(): List<ConversationHistoryItem> = listOf(
+internal fun previewHistoryConversations(): List<ConversationHistoryItem> = listOf(
     ConversationHistoryItem(
         id = "conv_1",
         title = "Halaman Teduh dengan Maple",
@@ -150,17 +152,12 @@ class HistoryViewModel @Inject constructor(
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
     private fun initialState(): HistoryUiState {
-        if (!repository.isLoggedIn) return HistoryUiState()
         val cachedDesigns = repository.historyDesigns.value
         val cachedConvs = repository.conversations.value
         return if (cachedDesigns.isNotEmpty() || cachedConvs.isNotEmpty()) {
             mapHistoryState(cachedDesigns, cachedConvs, isLoading = false)
         } else {
-            HistoryUiState(
-                gardens = emptyList(),
-                conversations = emptyList(),
-                isLoading = true,
-            )
+            HistoryUiState(isLoading = repository.isLoggedIn)
         }
     }
 
@@ -171,19 +168,12 @@ class HistoryViewModel @Inject constructor(
                 repository.conversations,
             ) { designs, convs -> designs to convs }.collect { (designs, convs) ->
                 _uiState.update { state ->
-                    if (repository.isLoggedIn) {
-                        mapHistoryState(
-                            designs = designs,
-                            convs = convs,
-                            selectedFilter = state.selectedFilter,
-                            isLoading = state.isLoading && designs.isEmpty() && convs.isEmpty(),
-                        )
-                    } else {
-                        state.copy(
-                            gardens = defaultSampleGardens(),
-                            conversations = defaultSampleConversations(),
-                        )
-                    }
+                    mapHistoryState(
+                        designs = designs,
+                        convs = convs,
+                        selectedFilter = state.selectedFilter,
+                        isLoading = state.isLoading,
+                    )
                 }
             }
         }
@@ -196,11 +186,6 @@ class HistoryViewModel @Inject constructor(
         selectedFilter: HistoryFilter = HistoryFilter.ALL,
         isLoading: Boolean = false,
     ): HistoryUiState {
-        val fallbacks = listOf(
-            R.drawable.design_result_hero,
-            R.drawable.pref_atmo_elegant,
-            R.drawable.pref_atmo_natural,
-        )
         val mappedGardens = designs.mapIndexed { idx, dto ->
             GeneratedGardenHistoryUi(
                 designId = dto.designId,
@@ -209,7 +194,7 @@ class HistoryViewModel @Inject constructor(
                 primaryTag = dto.tags.style,
                 secondaryTag = dto.tags.light,
                 heroImageUrl = resolveBackendImageUrl(dto.heroImageUrl),
-                fallbackImageRes = fallbacks[idx % fallbacks.size],
+                fallbackImageRes = null,
                 dto = dto,
             )
         }
@@ -238,9 +223,7 @@ class HistoryViewModel @Inject constructor(
     fun refresh() {
         if (!repository.isLoggedIn) return
         viewModelScope.launch {
-            if (_uiState.value.gardens.isEmpty() && _uiState.value.conversations.isEmpty()) {
-                _uiState.update { it.copy(isLoading = true) }
-            }
+            _uiState.update { it.copy(isLoading = true) }
             repository.loadLatestDesign()
             repository.getSavedDesigns()
             _uiState.update { it.copy(isLoading = false) }

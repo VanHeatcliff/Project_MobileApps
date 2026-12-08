@@ -185,7 +185,7 @@ fun Application.configureRouting(
                         val lat = call.request.queryParameters["lat"]?.toDoubleOrNull()
                         val lng = call.request.queryParameters["lng"]?.toDoubleOrNull()
                         val city = call.request.queryParameters["city"]
-                        val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 20) ?: 5
+                        val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 500) ?: 500
                         call.respond(partnerService.recommendations(call.userId(), designId, lat, lng, city, limit))
                     }
                     get("/{type}/{partnerId}") {

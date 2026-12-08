@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class PartnerTab { CONTRACTORS, SUPPLIERS }
+
 data class ContractorPartnerUi(
     val id: String,
     val name: String,
@@ -21,8 +23,9 @@ data class ContractorPartnerUi(
     val description: String,
     val rating: String,
     val reviewCount: Int,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int? = null,
     val imageUrl: String? = null,
+    val isRecommended: Boolean = false,
 )
 
 data class SupplierPartnerUi(
@@ -31,19 +34,24 @@ data class SupplierPartnerUi(
     val stockBadge: String,
     val rating: String,
     val subtitle: String,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int? = null,
     val imageUrl: String? = null,
+    val isRecommended: Boolean = false,
 )
 
 data class PartnerRecommendationsUiState(
-    val contractors: List<ContractorPartnerUi> = defaultContractors(),
-    val suppliers: List<SupplierPartnerUi> = defaultSuppliers(),
+    val selectedTab: PartnerTab = PartnerTab.CONTRACTORS,
+    val contractors: List<ContractorPartnerUi> = emptyList(),
+    val suppliers: List<SupplierPartnerUi> = emptyList(),
     val isLoading: Boolean = false,
+    val errorMessage: String? = null,
 ) {
     val totalPartners: Int get() = contractors.size + suppliers.size
+    val showSkeleton: Boolean get() = isLoading && contractors.isEmpty() && suppliers.isEmpty()
 }
 
-private fun defaultContractors(): List<ContractorPartnerUi> = listOf(
+/** Data contoh KHUSUS untuk @Preview Android Studio. */
+internal fun previewContractors(): List<ContractorPartnerUi> = listOf(
     ContractorPartnerUi(
         id = "verdant",
         name = "Studio Lanskap Verdant",
@@ -64,7 +72,7 @@ private fun defaultContractors(): List<ContractorPartnerUi> = listOf(
     ),
 )
 
-private fun defaultSuppliers(): List<SupplierPartnerUi> = listOf(
+internal fun previewSuppliers(): List<SupplierPartnerUi> = listOf(
     SupplierPartnerUi(
         id = "moss_meadow",
         name = "Nursery Lumut & Padang",
@@ -98,36 +106,34 @@ class PartnerRecommendationsViewModel @Inject constructor(
     }
 
     private fun initialState(): PartnerRecommendationsUiState {
-        if (!repository.isLoggedIn) return PartnerRecommendationsUiState()
         val cached = repository.partnerRecommendations.value
-        return if (cached != null) {
-            cached.toUiState()
-        } else {
-            PartnerRecommendationsUiState(
-                contractors = emptyList(),
-                suppliers = emptyList(),
-                isLoading = true,
-            )
-        }
+        return cached?.toUiState() ?: PartnerRecommendationsUiState(isLoading = repository.isLoggedIn)
+    }
+
+    fun onTabSelect(tab: PartnerTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
     }
 
     fun refresh() {
         viewModelScope.launch {
-            if (_uiState.value.contractors.isEmpty() && _uiState.value.suppliers.isEmpty()) {
-                _uiState.update { it.copy(isLoading = true) }
-            }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             repository.getPartnerRecommendations().onSuccess { dto ->
-                _uiState.value = dto.toUiState()
-            }.onFailure {
-                _uiState.update { it.copy(isLoading = false) }
+                _uiState.update { current ->
+                    dto.toUiState(selectedTab = current.selectedTab)
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = err.message ?: "Gagal memuat daftar mitra.")
+                }
             }
         }
     }
 
-    private fun com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto.toUiState(): PartnerRecommendationsUiState {
-        val contractorFallbacks = listOf(R.drawable.partner_verdant, R.drawable.partner_cedar)
-        val supplierFallbacks = listOf(R.drawable.partner_moss_meadow, R.drawable.partner_willamette)
+    private fun com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto.toUiState(
+        selectedTab: PartnerTab = PartnerTab.CONTRACTORS,
+    ): PartnerRecommendationsUiState {
         return PartnerRecommendationsUiState(
+            selectedTab = selectedTab,
             contractors = contractors.mapIndexed { i, c ->
                 ContractorPartnerUi(
                     id = c.id,
@@ -136,8 +142,9 @@ class PartnerRecommendationsViewModel @Inject constructor(
                     description = c.description,
                     rating = c.rating,
                     reviewCount = c.reviewCount,
-                    imageRes = contractorFallbacks[i % contractorFallbacks.size],
+                    imageRes = null,
                     imageUrl = resolveBackendImageUrl(c.imageUrl),
+                    isRecommended = i < 10,
                 )
             },
             suppliers = suppliers.mapIndexed { i, s ->
@@ -147,8 +154,9 @@ class PartnerRecommendationsViewModel @Inject constructor(
                     stockBadge = s.stockBadge,
                     rating = s.rating,
                     subtitle = s.subtitle,
-                    imageRes = supplierFallbacks[i % supplierFallbacks.size],
+                    imageRes = null,
                     imageUrl = resolveBackendImageUrl(s.imageUrl),
+                    isRecommended = i < 10,
                 )
             },
             isLoading = false,

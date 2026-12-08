@@ -47,6 +47,7 @@ import com.example.mobileapp.ui.components.GoogleAuthButton
 import com.example.mobileapp.ui.components.RindawnAuthHeader
 import com.example.mobileapp.ui.components.RindawnLoadingOverlay
 import com.example.mobileapp.ui.components.RindawnPrimaryAuthButton
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.components.rindawnTextFieldColors
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
@@ -256,6 +257,8 @@ fun SignInScreen(
             }
         }
         }
+
+        StatusBarScrim()
 
         if (state.isLoading) {
             RindawnLoadingOverlay(message = "Sedang masuk...")

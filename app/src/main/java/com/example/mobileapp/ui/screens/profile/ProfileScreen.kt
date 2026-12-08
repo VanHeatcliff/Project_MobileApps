@@ -73,8 +73,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
-import com.example.mobileapp.ui.components.RindawnLoadingBanner
 import com.example.mobileapp.ui.components.RindawnProDialog
+import com.example.mobileapp.ui.components.SkeletonBlock
+import com.example.mobileapp.ui.components.SkeletonLine
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.components.ZeroTokenUpgradeSnackbar
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
@@ -132,6 +134,7 @@ fun ProfileScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = RindawnCream,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 AppBottomBar(
                     selected = BottomTab.Profile,
@@ -143,7 +146,6 @@ fun ProfileScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(bottom = innerPadding.calculateBottomPadding())
-                    .consumeWindowInsets(innerPadding)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -151,6 +153,7 @@ fun ProfileScreen(
                     fullName = state.fullName,
                     email = state.email,
                     avatarUrl = state.avatarUrl,
+                    showSkeleton = state.showSkeleton,
                     onUpgradeClick = { showProDialog = true },
                 )
 
@@ -161,31 +164,42 @@ fun ProfileScreen(
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                // Summary Stats Row
-                RindawnLoadingBanner(
-                    visible = state.isLoading,
-                    message = "Memperbarui profil...",
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ProfileStatCard(
-                        value = state.savedDesignsCount.toString(),
-                        label = stringResource(R.string.profile_stat_designs),
-                        modifier = Modifier.weight(1f),
-                    )
-                    ProfileStatCard(
-                        value = state.myPlantsCount.toString(),
-                        label = stringResource(R.string.profile_stat_plants),
-                        modifier = Modifier.weight(1f),
-                    )
-                    ProfileStatCard(
-                        value = state.aiTokensLeft.toString(),
-                        label = stringResource(R.string.profile_stat_tokens),
-                        modifier = Modifier.weight(1f),
-                    )
+                // Summary Stats Row (skeleton saat memuat pertama kali)
+                if (state.showStatsSkeleton) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        repeat(3) {
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(74.dp),
+                                shape = RoundedCornerShape(18.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ProfileStatCard(
+                            value = state.savedDesignsCount.toString(),
+                            label = stringResource(R.string.profile_stat_designs),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ProfileStatCard(
+                            value = state.myPlantsCount.toString(),
+                            label = stringResource(R.string.profile_stat_plants),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ProfileStatCard(
+                            value = (state.aiTokensLeft ?: 0).toString(),
+                            label = stringResource(R.string.profile_stat_tokens),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
 
                 // Garden Preferences Section
@@ -255,19 +269,25 @@ fun ProfileScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                state.profileTags.forEach { tag ->
-                                    Surface(
-                                        color = RindawnSageLight,
-                                        shape = CircleShape,
-                                    ) {
-                                        Text(
-                                            text = tag,
-                                            color = RindawnInkSecondary,
-                                            fontFamily = Poppins,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 11.sp,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        )
+                                if (state.isLoading && state.profileTags.isEmpty()) {
+                                    repeat(4) {
+                                        SkeletonLine(width = 76.dp, height = 22.dp)
+                                    }
+                                } else {
+                                    state.profileTags.forEach { tag ->
+                                        Surface(
+                                            color = RindawnSageLight,
+                                            shape = CircleShape,
+                                        ) {
+                                            Text(
+                                                text = tag,
+                                                color = RindawnInkSecondary,
+                                                fontFamily = Poppins,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -347,6 +367,8 @@ fun ProfileScreen(
         }
         }
 
+        StatusBarScrim()
+
         ZeroTokenUpgradeSnackbar(
             visible = state.aiTokensLeft == 0 && !snackbarDismissed,
             onUpgradeClick = { showProDialog = true },
@@ -356,7 +378,7 @@ fun ProfileScreen(
 
         if (showProDialog) {
             RindawnProDialog(
-                currentTokens = state.aiTokensLeft,
+                currentTokens = state.aiTokensLeft ?: 0,
                 isPro = state.isPro,
                 onDismiss = { showProDialog = false },
                 onUpgradeConfirmed = onUpgradeToPro,
@@ -371,6 +393,7 @@ private fun ProfileHeader(
     fullName: String,
     email: String,
     avatarUrl: String? = null,
+    showSkeleton: Boolean = false,
     onUpgradeClick: () -> Unit = {},
 ) {
     Surface(
@@ -439,22 +462,27 @@ private fun ProfileHeader(
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = fullName,
-                            color = RindawnHeadline,
-                            fontFamily = Poppins,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            lineHeight = 28.sp,
-                        )
-                        Text(
-                            text = email,
-                            color = RindawnSageLight,
-                            fontFamily = Poppins,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (showSkeleton) {
+                            SkeletonLine(width = 150.dp, height = 22.dp, onDark = true)
+                            SkeletonLine(width = 180.dp, height = 12.dp, onDark = true)
+                        } else {
+                            Text(
+                                text = fullName.ifBlank { "Pengguna Rindawn" },
+                                color = RindawnHeadline,
+                                fontFamily = Poppins,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                lineHeight = 28.sp,
+                            )
+                            Text(
+                                text = email,
+                                color = RindawnSageLight,
+                                fontFamily = Poppins,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                            )
+                        }
                     }
                 }
 
@@ -672,7 +700,7 @@ private fun ProfileSwitchRow(
 private fun ProfileScreenPreview() {
     GardenPlannerTheme {
         ProfileScreen(
-            state = ProfileUiState(),
+            state = previewProfileState(),
             onToggleCareReminders = {},
             onEditPreferences = {},
             onOpenHistory = {},

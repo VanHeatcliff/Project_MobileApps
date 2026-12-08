@@ -14,16 +14,29 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ProfileUiState(
-    val fullName: String = "Alex Rivera",
-    val email: String = "alex.rivera@rindawn.app",
+    val fullName: String = "",
+    val email: String = "",
     val avatarUrl: String? = null,
     val savedDesignsCount: Int = 0,
     val myPlantsCount: Int = 0,
-    val aiTokensLeft: Int = 3,
+    val aiTokensLeft: Int? = null,
     val isPro: Boolean = false,
     val profileTags: List<String> = emptyList(),
     val careRemindersEnabled: Boolean = true,
     val isLoading: Boolean = false,
+) {
+    val showSkeleton: Boolean get() = isLoading && fullName.isBlank()
+    val showStatsSkeleton: Boolean get() = isLoading && aiTokensLeft == null
+}
+
+/** Data contoh KHUSUS untuk @Preview Android Studio. */
+internal fun previewProfileState(): ProfileUiState = ProfileUiState(
+    fullName = "Pengguna Rindawn",
+    email = "pengguna@rindawn.app",
+    savedDesignsCount = 4,
+    myPlantsCount = 9,
+    aiTokensLeft = 3,
+    profileTags = listOf("Dalam Ruangan", "Sedang", "Matahari Penuh", "Minimalis"),
 )
 
 @HiltViewModel
@@ -41,17 +54,14 @@ class ProfileViewModel @Inject constructor(
     private fun initialState(): ProfileUiState {
         return if (repository.isLoggedIn) {
             ProfileUiState(
-                fullName = repository.cachedUserName.orEmpty().ifBlank { "Pengguna Rindawn" },
+                fullName = repository.cachedUserName.orEmpty(),
                 email = repository.cachedUserEmail.orEmpty(),
                 avatarUrl = repository.cachedUserAvatarUrl,
-                aiTokensLeft = repository.quota.value?.quotaRemaining ?: 12,
+                aiTokensLeft = repository.quota.value?.quotaRemaining,
+                isLoading = true,
             )
         } else {
-            ProfileUiState(
-                fullName = "Pengguna Rindawn",
-                email = "pengguna@rindawn.app",
-                profileTags = listOf("Dalam Ruangan", "Sedang", "Matahari Penuh", "Minimalis"),
-            )
+            ProfileUiState()
         }
     }
 

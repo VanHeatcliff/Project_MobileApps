@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +64,10 @@ import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.components.GeneratingGardenOverlay
-import com.example.mobileapp.ui.components.RindawnLoadingBanner
+import com.example.mobileapp.ui.components.EmptyStateMessage
+import com.example.mobileapp.ui.components.PlantCardSkeleton
+import com.example.mobileapp.ui.components.RindawnRemoteImage
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnAddIconDark
@@ -107,6 +109,7 @@ fun PlantRecommendationsScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = RindawnCream,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 AppBottomBar(
                     selected = BottomTab.Plants,
@@ -118,7 +121,6 @@ fun PlantRecommendationsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -132,11 +134,6 @@ fun PlantRecommendationsScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 // Filter & Count Tabs
-                RindawnLoadingBanner(
-                    visible = state.isLoading,
-                    message = "Memuat rekomendasi tanaman...",
-                )
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -154,13 +151,19 @@ fun PlantRecommendationsScreen(
                     }
                 }
 
-                // Plant Recommendation Cards
+                // Plant Recommendation Cards (skeleton saat memuat pertama kali)
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    state.visiblePlants.forEach { plant ->
-                        CuratedPlantCard(
-                            plant = plant,
-                            onToggleAdd = { onToggleAddPlant(plant.id) },
+                    when {
+                        state.showSkeleton -> repeat(4) { PlantCardSkeleton() }
+                        state.visiblePlants.isEmpty() -> EmptyStateMessage(
+                            text = state.errorMessage ?: "Belum ada tanaman untuk kategori ini.",
                         )
+                        else -> state.visiblePlants.forEach { plant ->
+                            CuratedPlantCard(
+                                plant = plant,
+                                onToggleAdd = { onToggleAddPlant(plant.id) },
+                            )
+                        }
                     }
                 }
 
@@ -196,6 +199,7 @@ fun PlantRecommendationsScreen(
             }
         }
         }
+        StatusBarScrim()
         if (state.isGenerating) {
             GeneratingGardenOverlay()
         }
@@ -336,27 +340,15 @@ private fun CuratedPlantCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!plant.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = plant.imageUrl,
-                        contentDescription = plant.name,
-                        placeholder = painterResource(id = plant.imageRes),
-                        error = painterResource(id = plant.imageRes),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(width = 80.dp, height = 96.dp)
-                            .clip(RoundedCornerShape(18.dp)),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = plant.imageRes),
-                        contentDescription = plant.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(width = 80.dp, height = 96.dp)
-                            .clip(RoundedCornerShape(18.dp)),
-                    )
-                }
+                RindawnRemoteImage(
+                    url = plant.imageUrl,
+                    contentDescription = plant.name,
+                    fallbackRes = plant.imageRes,
+                    onDark = true,
+                    modifier = Modifier
+                        .size(width = 80.dp, height = 96.dp)
+                        .clip(RoundedCornerShape(18.dp)),
+                )
 
                 Column(
                     modifier = Modifier
@@ -465,7 +457,7 @@ private fun PlantDarkPill(
 private fun PlantRecommendationsPreview() {
     GardenPlannerTheme {
         PlantRecommendationsScreen(
-            state = PlantRecommendationsUiState(),
+            state = PlantRecommendationsUiState(plants = previewCuratedPlants()),
             onCategorySelect = {},
             onToggleAddPlant = {},
             onGenerateGarden = {},

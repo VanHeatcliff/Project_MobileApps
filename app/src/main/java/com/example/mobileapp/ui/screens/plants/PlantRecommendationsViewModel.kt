@@ -32,7 +32,7 @@ data class CuratedPlantUi(
     val lightLabel: String,
     val waterLabel: String,
     val careLabel: String,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int? = null,
     val imageUrl: String? = null,
     val isAdded: Boolean = false,
 )
@@ -41,10 +41,14 @@ data class PlantRecommendationsUiState(
     val selectedCategory: PlantCategory = PlantCategory.ALL,
     val profileSummary: String = "",
     val categoryCounts: Map<PlantCategory, Int> = emptyMap(),
-    val plants: List<CuratedPlantUi> = defaultCuratedPlants(),
+    val plants: List<CuratedPlantUi> = emptyList(),
     val isLoading: Boolean = false,
     val isGenerating: Boolean = false,
+    val errorMessage: String? = null,
 ) {
+    /** Skeleton hanya tampil saat memuat pertama kali (belum ada data asli). */
+    val showSkeleton: Boolean get() = isLoading && plants.isEmpty()
+
     val visiblePlants: List<CuratedPlantUi>
         get() = if (selectedCategory == PlantCategory.ALL) {
             plants
@@ -52,10 +56,11 @@ data class PlantRecommendationsUiState(
             plants.filter { it.category == selectedCategory }
         }
 
-    fun countFor(category: PlantCategory): Int = categoryCounts[category] ?: category.displayCount
+    fun countFor(category: PlantCategory): Int = categoryCounts[category] ?: 0
 }
 
-private fun defaultCuratedPlants(): List<CuratedPlantUi> = listOf(
+/** Data contoh KHUSUS untuk @Preview Android Studio — tidak pernah dipakai saat runtime. */
+internal fun previewCuratedPlants(): List<CuratedPlantUi> = listOf(
     CuratedPlantUi(
         id = "japanese_maple",
         matchPercent = 98,
@@ -106,34 +111,20 @@ class PlantRecommendationsViewModel @Inject constructor(
     }
 
     private fun initialState(): PlantRecommendationsUiState {
-        if (!repository.isLoggedIn) return PlantRecommendationsUiState()
+        // Tidak pernah memakai data dummy saat runtime: cache memori atau skeleton.
         val cached = repository.plantRecommendations.value
-        return if (cached != null) {
-            cached.toUiState()
-        } else {
-            PlantRecommendationsUiState(
-                profileSummary = "",
-                categoryCounts = mapOf(
-                    PlantCategory.ALL to 0,
-                    PlantCategory.TREES to 0,
-                    PlantCategory.SHRUBS to 0,
-                    PlantCategory.GROUNDCOVER to 0,
-                ),
-                plants = emptyList(),
-                isLoading = true,
-            )
-        }
+        return cached?.toUiState() ?: PlantRecommendationsUiState(isLoading = repository.isLoggedIn)
     }
 
     fun refresh() {
         viewModelScope.launch {
-            if (_uiState.value.plants.isEmpty()) {
-                _uiState.update { it.copy(isLoading = true) }
-            }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             repository.getPlantRecommendations("all").onSuccess { dto ->
                 _uiState.update { state ->
                     dto.toUiState(selectedCategory = state.selectedCategory, isGenerating = state.isGenerating)
                 }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Gagal memuat rekomendasi tanaman.") }
             }
             _uiState.update { it.copy(isLoading = false) }
         }
@@ -201,11 +192,6 @@ class PlantRecommendationsViewModel @Inject constructor(
             "shrubs" -> PlantCategory.SHRUBS
             else -> PlantCategory.GROUNDCOVER
         }
-        val fallbackRes = when (cat) {
-            PlantCategory.TREES -> R.drawable.design_plant_maple
-            PlantCategory.SHRUBS -> R.drawable.design_plant_hydrangea
-            else -> R.drawable.design_plant_fern
-        }
         return CuratedPlantUi(
             id = id,
             matchPercent = matchPercent,
@@ -215,7 +201,7 @@ class PlantRecommendationsViewModel @Inject constructor(
             lightLabel = lightLabel,
             waterLabel = waterLabel,
             careLabel = careLabel,
-            imageRes = fallbackRes,
+            imageRes = null,
             imageUrl = resolveBackendImageUrl(imageUrl),
             isAdded = isAdded,
         )

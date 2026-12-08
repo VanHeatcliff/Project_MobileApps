@@ -1,7 +1,11 @@
 package com.example.mobileapp.ui.screens.partners
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,11 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -42,11 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +62,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
-import com.example.mobileapp.ui.components.RindawnLoadingBanner
+import com.example.mobileapp.ui.components.EmptyStateMessage
+import com.example.mobileapp.ui.components.PartnerCardSkeleton
+import com.example.mobileapp.ui.components.RindawnRemoteImage
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
@@ -67,10 +73,12 @@ import com.example.mobileapp.ui.theme.RindawnGreen
 import com.example.mobileapp.ui.theme.RindawnHeadline
 import com.example.mobileapp.ui.theme.RindawnInk
 import com.example.mobileapp.ui.theme.RindawnInkSecondary
+import com.example.mobileapp.ui.theme.RindawnInputBorder
 import com.example.mobileapp.ui.theme.RindawnPartnerBodyLight
 import com.example.mobileapp.ui.theme.RindawnPartnerContactBg
 import com.example.mobileapp.ui.theme.RindawnPartnerInkDark
 import com.example.mobileapp.ui.theme.RindawnSageLight
+import com.example.mobileapp.ui.theme.White
 
 @Composable
 fun PartnerRecommendationsRoute(
@@ -84,6 +92,7 @@ fun PartnerRecommendationsRoute(
     val context = LocalContext.current
     PartnerRecommendationsScreen(
         state = state,
+        onTabFilterSelect = viewModel::onTabSelect,
         onSkip = onSkip,
         onViewProfile = onViewProfile,
         onContact = { partnerId ->
@@ -99,13 +108,16 @@ fun PartnerRecommendationsRoute(
 @Composable
 fun PartnerRecommendationsScreen(
     state: PartnerRecommendationsUiState,
+    onTabFilterSelect: (PartnerTab) -> Unit = {},
     onSkip: () -> Unit,
     onViewProfile: (String) -> Unit,
     onContact: (String) -> Unit,
     onTabSelected: (BottomTab) -> Unit,
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = RindawnCream,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             AppBottomBar(
                 selected = BottomTab.Partners,
@@ -113,39 +125,120 @@ fun PartnerRecommendationsScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        // LazyColumn provides virtual scrolling so loading all partners from the database stays fast & smooth.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState()),
+                .padding(bottom = innerPadding.calculateBottomPadding()),
             horizontalAlignment = Alignment.CenterHorizontally,
+            contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            PartnersHeroHeader(
-                totalPartners = state.totalPartners,
-                onSkip = onSkip,
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(32.dp),
-            ) {
-                // 01 Garden Contractors
-                RindawnLoadingBanner(
-                    visible = state.isLoading,
-                    message = "Memuat mitra di sekitar...",
+            item(key = "hero_header") {
+                PartnersHeroHeader(
+                    totalPartners = state.totalPartners,
+                    onSkip = onSkip,
                 )
+            }
 
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PartnerSectionHeader(
-                        number = stringResource(R.string.partners_sec1_num),
-                        title = stringResource(R.string.partners_sec1_title),
-                        subtitle = stringResource(R.string.partners_sec1_subtitle),
-                    )
-                    state.contractors.forEach { contractor ->
+            item(key = "filter_and_heading") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp)
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Filter Pills matching the reference design
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PartnerFilterPill(
+                            label = "${stringResource(R.string.partners_sec1_title)} (${state.contractors.size})",
+                            selected = state.selectedTab == PartnerTab.CONTRACTORS,
+                            onClick = { onTabFilterSelect(PartnerTab.CONTRACTORS) },
+                        )
+                        PartnerFilterPill(
+                            label = "${stringResource(R.string.partners_sec2_title)} (${state.suppliers.size})",
+                            selected = state.selectedTab == PartnerTab.SUPPLIERS,
+                            onClick = { onTabFilterSelect(PartnerTab.SUPPLIERS) },
+                        )
+                    }
+
+                    // Active Section Heading
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(
+                                if (state.selectedTab == PartnerTab.CONTRACTORS) {
+                                    R.string.partners_sec1_title
+                                } else {
+                                    R.string.partners_sec2_title
+                                },
+                            ),
+                            color = RindawnInk,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 22.sp,
+                            lineHeight = 28.sp,
+                            letterSpacing = (-0.01).em,
+                        )
+                        Text(
+                            text = stringResource(
+                                if (state.selectedTab == PartnerTab.CONTRACTORS) {
+                                    R.string.partners_sec1_subtitle
+                                } else {
+                                    R.string.partners_sec2_subtitle
+                                },
+                            ),
+                            color = RindawnInkSecondary,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.01.em,
+                        )
+                    }
+                }
+            }
+
+            if (state.showSkeleton) {
+                items(count = 3, key = { "partner_skeleton_$it" }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                    ) {
+                        PartnerCardSkeleton()
+                    }
+                }
+            } else if (
+                (state.selectedTab == PartnerTab.CONTRACTORS && state.contractors.isEmpty()) ||
+                (state.selectedTab == PartnerTab.SUPPLIERS && state.suppliers.isEmpty())
+            ) {
+                item(key = "partner_empty") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                    ) {
+                        EmptyStateMessage(text = state.errorMessage ?: "Belum ada mitra yang tersedia.")
+                    }
+                }
+            } else if (state.selectedTab == PartnerTab.CONTRACTORS) {
+                items(
+                    items = state.contractors,
+                    key = { "contractor_${it.id}" },
+                ) { contractor ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                    ) {
                         ContractorCard(
                             contractor = contractor,
                             onViewProfile = { onViewProfile(contractor.id) },
@@ -153,15 +246,17 @@ fun PartnerRecommendationsScreen(
                         )
                     }
                 }
-
-                // 02 Plant Suppliers
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PartnerSectionHeader(
-                        number = stringResource(R.string.partners_sec2_num),
-                        title = stringResource(R.string.partners_sec2_title),
-                        subtitle = stringResource(R.string.partners_sec2_subtitle),
-                    )
-                    state.suppliers.forEach { supplier ->
+            } else {
+                items(
+                    items = state.suppliers,
+                    key = { "supplier_${it.id}" },
+                ) { supplier ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 560.dp)
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                    ) {
                         SupplierCard(
                             supplier = supplier,
                             onViewProfile = { onViewProfile(supplier.id) },
@@ -170,6 +265,64 @@ fun PartnerRecommendationsScreen(
                     }
                 }
             }
+        }
+    }
+    StatusBarScrim()
+    }
+}
+
+@Composable
+private fun PartnerFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = if (selected) RindawnHeadline else White,
+        shape = CircleShape,
+        border = if (selected) null else BorderStroke(1.dp, RindawnInputBorder),
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) RindawnInk else RindawnInkSecondary,
+            fontFamily = Poppins,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+        )
+    }
+}
+
+@Composable
+private fun RecommendedByUsBadge(modifier: Modifier = Modifier) {
+    Surface(
+        color = RindawnHeadline,
+        shape = CircleShape,
+        shadowElevation = 2.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = RindawnInk,
+                modifier = Modifier.size(11.dp),
+            )
+            Text(
+                text = "Recommended by us",
+                color = RindawnInk,
+                fontFamily = Poppins,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+            )
         }
     }
 }
@@ -298,48 +451,6 @@ private fun PartnersHeroHeader(
 }
 
 @Composable
-private fun PartnerSectionHeader(
-    number: String,
-    title: String,
-    subtitle: String,
-) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = number,
-            color = RindawnGreen,
-            fontFamily = Poppins,
-            fontWeight = FontWeight.Bold,
-            fontSize = 30.sp,
-            lineHeight = 36.sp,
-            letterSpacing = (-0.02).em,
-        )
-        Column {
-            Text(
-                text = title,
-                color = RindawnInk,
-                fontFamily = Poppins,
-                fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                lineHeight = 28.sp,
-                letterSpacing = (-0.01).em,
-            )
-            Text(
-                text = subtitle,
-                color = RindawnInkSecondary,
-                fontFamily = Poppins,
-                fontWeight = FontWeight.Normal,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                letterSpacing = 0.01.em,
-            )
-        }
-    }
-}
-
-@Composable
 private fun ContractorCard(
     contractor: ContractorPartnerUi,
     onViewProfile: () -> Unit,
@@ -352,7 +463,7 @@ private fun ContractorCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -360,23 +471,22 @@ private fun ContractorCard(
                     .height(160.dp)
                     .clip(RoundedCornerShape(20.dp)),
             ) {
-                if (!contractor.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = contractor.imageUrl,
-                        contentDescription = contractor.name,
-                        placeholder = painterResource(id = contractor.imageRes),
-                        error = painterResource(id = contractor.imageRes),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = contractor.imageRes),
-                        contentDescription = contractor.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                RindawnRemoteImage(
+                    url = contractor.imageUrl,
+                    contentDescription = contractor.name,
+                    fallbackRes = contractor.imageRes,
+                    onDark = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                if (contractor.isRecommended) {
+                    RecommendedByUsBadge(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp),
                     )
                 }
+
                 Surface(
                     color = RindawnCream.copy(alpha = 0.90f),
                     shape = CircleShape,
@@ -446,6 +556,8 @@ private fun ContractorCard(
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                             letterSpacing = 0.04.em,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
@@ -483,34 +595,26 @@ private fun SupplierCard(
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (supplier.isRecommended) {
+                RecommendedByUsBadge()
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!supplier.imageUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = supplier.imageUrl,
-                        contentDescription = supplier.name,
-                        placeholder = painterResource(id = supplier.imageRes),
-                        error = painterResource(id = supplier.imageRes),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(14.dp)),
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = supplier.imageRes),
-                        contentDescription = supplier.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(14.dp)),
-                    )
-                }
+                RindawnRemoteImage(
+                    url = supplier.imageUrl,
+                    contentDescription = supplier.name,
+                    fallbackRes = supplier.imageRes,
+                    onDark = true,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -533,6 +637,8 @@ private fun SupplierCard(
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
                                 letterSpacing = 0.04.em,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -642,13 +748,15 @@ private fun PartnerActionRow(
     }
 }
 
-@Preview(name = "Standard Phone", widthDp = 390, heightDp = 1520, showBackground = true)
-@Preview(name = "Tablet", widthDp = 800, heightDp = 1400, showBackground = true)
+@Preview(name = "Standard Phone", widthDp = 390, heightDp = 1200, showBackground = true)
 @Composable
 private fun PartnerRecommendationsPreview() {
     GardenPlannerTheme {
         PartnerRecommendationsScreen(
-            state = PartnerRecommendationsUiState(),
+            state = PartnerRecommendationsUiState(
+                contractors = previewContractors(),
+                suppliers = previewSuppliers(),
+            ),
             onSkip = {},
             onViewProfile = {},
             onContact = {},

@@ -58,7 +58,11 @@ import com.example.mobileapp.R
 import com.example.mobileapp.data.repository.ConversationHistoryItem
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
-import com.example.mobileapp.ui.components.RindawnLoadingBanner
+import com.example.mobileapp.ui.components.ConversationSkeleton
+import com.example.mobileapp.ui.components.EmptyStateMessage
+import com.example.mobileapp.ui.components.HistoryGardenSkeleton
+import com.example.mobileapp.ui.components.RindawnRemoteImage
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
@@ -96,8 +100,10 @@ fun HistoryScreen(
     onResumeConversation: (ConversationHistoryItem) -> Unit,
     onTabSelected: (BottomTab) -> Unit,
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = RindawnCream,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             AppBottomBar(
                 selected = BottomTab.History,
@@ -109,7 +115,6 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -123,11 +128,6 @@ fun HistoryScreen(
             ) {
                 // Archive Header Card
                 HistoryArchiveHeaderCard()
-
-                RindawnLoadingBanner(
-                    visible = state.isLoading,
-                    message = "Memuat riwayat taman...",
-                )
 
                 // Filter Pills Row
                 Row(
@@ -160,11 +160,15 @@ fun HistoryScreen(
                             number = stringResource(R.string.history_sec1_num),
                             title = stringResource(R.string.history_sec1_title),
                         )
-                        state.gardens.forEach { item ->
-                            GeneratedGardenHistoryCard(
-                                item = item,
-                                onViewDesign = { onViewDesign(item) },
-                            )
+                        when {
+                            state.showSkeleton -> repeat(2) { HistoryGardenSkeleton() }
+                            state.gardens.isEmpty() -> EmptyStateMessage("Belum ada desain taman. Coba buat di tab Desainer.")
+                            else -> state.gardens.forEach { item ->
+                                GeneratedGardenHistoryCard(
+                                    item = item,
+                                    onViewDesign = { onViewDesign(item) },
+                                )
+                            }
                         }
                     }
                 }
@@ -176,11 +180,15 @@ fun HistoryScreen(
                             number = stringResource(R.string.history_sec2_num),
                             title = stringResource(R.string.history_sec2_title),
                         )
-                        state.conversations.forEach { conv ->
-                            AiConversationHistoryCard(
-                                item = conv,
-                                onResume = { onResumeConversation(conv) },
-                            )
+                        when {
+                            state.showSkeleton -> repeat(3) { ConversationSkeleton() }
+                            state.conversations.isEmpty() -> EmptyStateMessage("Belum ada percakapan dengan AI Botanist.")
+                            else -> state.conversations.forEach { conv ->
+                                AiConversationHistoryCard(
+                                    item = conv,
+                                    onResume = { onResumeConversation(conv) },
+                                )
+                            }
                         }
                     }
                 }
@@ -188,6 +196,8 @@ fun HistoryScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+    StatusBarScrim()
     }
 }
 
@@ -316,43 +326,13 @@ private fun GeneratedGardenHistoryCard(
                     .height(172.dp)
                     .clip(RoundedCornerShape(16.dp)),
             ) {
-                if (!item.heroImageUrl.isNullOrBlank()) {
-                    SubcomposeAsyncImage(
-                        model = item.heroImageUrl,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        loading = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(RindawnGreen),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    color = RindawnHeadline,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            }
-                        },
-                        error = {
-                            Image(
-                                painter = painterResource(id = item.fallbackImageRes),
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        },
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = item.fallbackImageRes),
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                RindawnRemoteImage(
+                    url = item.heroImageUrl,
+                    contentDescription = item.title,
+                    fallbackRes = item.fallbackImageRes,
+                    onDark = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
                 // Top-right date pill
                 Surface(
@@ -511,7 +491,10 @@ private fun AiConversationHistoryCard(
 private fun HistoryScreenPreview() {
     GardenPlannerTheme {
         HistoryScreen(
-            state = HistoryUiState(),
+            state = HistoryUiState(
+                gardens = previewHistoryGardens(),
+                conversations = previewHistoryConversations(),
+            ),
             onFilterSelect = {},
             onViewDesign = {},
             onResumeConversation = {},
