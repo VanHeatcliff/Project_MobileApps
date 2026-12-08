@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCardUnselected
@@ -127,8 +128,10 @@ fun GardenPreferencesScreen(
     onSkip: () -> Unit,
     onTabSelected: (BottomTab) -> Unit = {},
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = RindawnCream,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             AppBottomBar(
                 selected = BottomTab.Designer,
@@ -140,7 +143,6 @@ fun GardenPreferencesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
-                .consumeWindowInsets(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -504,6 +506,8 @@ fun GardenPreferencesScreen(
             }
         }
     }
+    }
+    StatusBarScrim()
     }
 }
 

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.mobileapp.R
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
 import com.example.mobileapp.ui.theme.Poppins
 import com.example.mobileapp.ui.theme.RindawnCream
@@ -236,6 +237,8 @@ fun WelcomeScreen(
                 }
             }
         }
+
+        StatusBarScrim()
     }
 }
 

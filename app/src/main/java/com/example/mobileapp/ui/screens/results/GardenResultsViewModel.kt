@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
 import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.remote.dto.GardenDesignDto
+import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,15 +14,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
 import javax.inject.Inject
 
 data class RecommendedPlantUi(
+    val id: String,
     val number: String,
     val name: String,
     val description: String,
     val lightLabel: String,
     val waterLabel: String,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int? = null,
     val imageUrl: String? = null,
 )
 
@@ -32,23 +36,63 @@ data class SavedDesignSummaryUi(
     val heroImageUrl: String?,
 )
 
+data class PlantDetailModalUi(
+    val plantId: String,
+    val name: String,
+    val localName: String? = null,
+    val scientificName: String? = null,
+    val description: String,
+    val lightLabel: String,
+    val waterLabel: String,
+    val careLabel: String = "Sedang",
+    val priceRangeText: String? = null,
+    @DrawableRes val imageRes: Int? = null,
+    val imageUrl: String? = null,
+    val isLoading: Boolean = false,
+)
+
+data class PlantSellersModalUi(
+    val plantId: String,
+    val plantName: String,
+    val sellers: List<PlantSellerDto> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+)
+
 data class GardenResultsUiState(
     val designId: String? = null,
     val isSaved: Boolean = false,
     val heroImageUrl: String? = null,
     val imageStatus: String = "pending",
     val isLoading: Boolean = false,
-    val title: String = "Taman Halaman\nTenang & Asri",
-    val subtitle: String = "Taman teduh berlapis yang tenang, dirancang untuk kopi pagi santai dan keindahan alami sepanjang musim.",
-    val styleTag: String = "Zen Jepang",
-    val lightTag: String = "Teduh Sebagian",
-    val maintenanceTag: String = "Perawatan Rendah",
-    val plants: List<RecommendedPlantUi> = defaultSamplePlants(),
+    val title: String = "",
+    val subtitle: String = "",
+    val styleTag: String = "",
+    val lightTag: String = "",
+    val maintenanceTag: String = "",
+    val plants: List<RecommendedPlantUi> = emptyList(),
     val savedHistory: List<SavedDesignSummaryUi> = emptyList(),
+    val plantDetailModal: PlantDetailModalUi? = null,
+    val plantSellersModal: PlantSellersModalUi? = null,
+) {
+    /** Skeleton saat desain asli belum masuk dari Back End. */
+    val showSkeleton: Boolean get() = isLoading && designId == null
+    val isEmpty: Boolean get() = !isLoading && designId == null && title.isBlank()
+}
+
+/** Data contoh KHUSUS untuk @Preview Android Studio. */
+internal fun previewGardenResultsState(): GardenResultsUiState = GardenResultsUiState(
+    title = "Taman Halaman\nTenang & Asri",
+    subtitle = "Taman teduh berlapis yang tenang, dirancang untuk kopi pagi santai dan keindahan alami sepanjang musim.",
+    styleTag = "Zen Jepang",
+    lightTag = "Teduh Sebagian",
+    maintenanceTag = "Perawatan Rendah",
+    plants = previewSamplePlants(),
 )
 
-private fun defaultSamplePlants(): List<RecommendedPlantUi> = listOf(
+private fun previewSamplePlants(): List<RecommendedPlantUi> = listOf(
     RecommendedPlantUi(
+        id = "japanese_maple",
         number = "01",
         name = "Maple Jepang",
         description = "Pohon fokus berdaun anggun dengan kanopi teduh.",
@@ -57,6 +101,7 @@ private fun defaultSamplePlants(): List<RecommendedPlantUi> = listOf(
         imageRes = R.drawable.design_plant_maple,
     ),
     RecommendedPlantUi(
+        id = "white_hydrangea",
         number = "02",
         name = "Hydrangea Putih",
         description = "Bunga mekar lembut untuk sudut taman yang terang.",
@@ -65,6 +110,7 @@ private fun defaultSamplePlants(): List<RecommendedPlantUi> = listOf(
         imageRes = R.drawable.design_plant_hydrangea,
     ),
     RecommendedPlantUi(
+        id = "autumn_fern",
         number = "03",
         name = "Pakis Musim Gugur",
         description = "Tanaman penutup tanah hijau sepanjang tahun.",
@@ -85,21 +131,9 @@ class GardenResultsViewModel @Inject constructor(
     private var savedDesignsCache: List<GardenDesignDto> = emptyList()
 
     private fun initialState(): GardenResultsUiState {
-        if (!repository.isLoggedIn) return GardenResultsUiState()
         val cached = repository.activeDesign.value
-        return if (cached != null) {
-            cached.toUiState(savedHistory = emptyList())
-        } else {
-            GardenResultsUiState(
-                title = "",
-                subtitle = "",
-                styleTag = "",
-                lightTag = "",
-                maintenanceTag = "",
-                plants = emptyList(),
-                isLoading = true,
-            )
-        }
+        return cached?.toUiState(savedHistory = emptyList())
+            ?: GardenResultsUiState(isLoading = repository.isLoggedIn)
     }
 
     init {
@@ -162,14 +196,119 @@ class GardenResultsViewModel @Inject constructor(
         }
     }
 
+    fun onOpenPlantDetail(plant: RecommendedPlantUi) {
+        _uiState.update {
+            it.copy(
+                plantDetailModal = PlantDetailModalUi(
+                    plantId = plant.id,
+                    name = plant.name,
+                    description = plant.description,
+                    lightLabel = plant.lightLabel,
+                    waterLabel = plant.waterLabel,
+                    imageRes = plant.imageRes,
+                    imageUrl = plant.imageUrl,
+                    isLoading = repository.isLoggedIn,
+                ),
+            )
+        }
+        if (!repository.isLoggedIn) return
+        viewModelScope.launch {
+            repository.getPlantDetail(plant.id).onSuccess { dto ->
+                _uiState.update { state ->
+                    val current = state.plantDetailModal ?: return@update state
+                    if (current.plantId != plant.id) return@update state
+                    state.copy(
+                        plantDetailModal = current.copy(
+                            name = dto.name,
+                            localName = dto.localName,
+                            scientificName = dto.scientificName,
+                            description = dto.description.ifBlank { current.description },
+                            lightLabel = dto.lightLabel,
+                            waterLabel = dto.waterLabel,
+                            careLabel = dto.careLabel,
+                            priceRangeText = formatPriceRange(dto.priceMinIdr, dto.priceMaxIdr),
+                            imageUrl = resolveBackendImageUrl(dto.imageUrl) ?: current.imageUrl,
+                            isLoading = false,
+                        ),
+                    )
+                }
+            }.onFailure {
+                _uiState.update { state ->
+                    state.copy(plantDetailModal = state.plantDetailModal?.copy(isLoading = false))
+                }
+            }
+        }
+    }
+
+    fun onDismissPlantDetail() {
+        _uiState.update { it.copy(plantDetailModal = null) }
+    }
+
+    fun onCheckPartners(plant: RecommendedPlantUi) {
+        _uiState.update {
+            it.copy(
+                plantSellersModal = PlantSellersModalUi(
+                    plantId = plant.id,
+                    plantName = plant.name,
+                    isLoading = repository.isLoggedIn,
+                ),
+            )
+        }
+        if (!repository.isLoggedIn) return
+        viewModelScope.launch {
+            repository.getPlantSellers(plant.id).onSuccess { sellers ->
+                _uiState.update { state ->
+                    val current = state.plantSellersModal ?: return@update state
+                    if (current.plantId != plant.id) return@update state
+                    state.copy(
+                        plantSellersModal = current.copy(
+                            sellers = sellers,
+                            isLoading = false,
+                            errorMessage = null,
+                        ),
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { state ->
+                    val current = state.plantSellersModal ?: return@update state
+                    state.copy(
+                        plantSellersModal = current.copy(
+                            isLoading = false,
+                            errorMessage = err.message ?: "Gagal memuat daftar mitra.",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onDismissSellers() {
+        _uiState.update { it.copy(plantSellersModal = null) }
+    }
+
+    fun onContactSeller(sellerId: String, onOpenUrl: (String) -> Unit) {
+        if (!repository.isLoggedIn) return
+        viewModelScope.launch {
+            repository.contactPartner("nursery", sellerId).onSuccess { res ->
+                res.whatsappUrl?.let(onOpenUrl)
+            }
+        }
+    }
+
+    private fun formatPriceRange(minIdr: Int?, maxIdr: Int?): String? {
+        if (minIdr == null && maxIdr == null) return null
+        val fmt = NumberFormat.getNumberInstance(Locale("id", "ID"))
+        return when {
+            minIdr != null && maxIdr != null && minIdr != maxIdr -> "Rp ${fmt.format(minIdr)} – Rp ${fmt.format(maxIdr)}"
+            minIdr != null -> "Mulai Rp ${fmt.format(minIdr)}"
+            maxIdr != null -> "Hingga Rp ${fmt.format(maxIdr)}"
+            else -> null
+        }
+    }
+
     private fun GardenDesignDto.toUiState(
         savedHistory: List<SavedDesignSummaryUi>,
     ): GardenResultsUiState {
-        val fallbacks = listOf(
-            R.drawable.design_plant_maple,
-            R.drawable.design_plant_hydrangea,
-            R.drawable.design_plant_fern,
-        )
         return GardenResultsUiState(
             designId = designId,
             isSaved = isSaved,
@@ -183,12 +322,13 @@ class GardenResultsViewModel @Inject constructor(
             maintenanceTag = tags.maintenance,
             plants = plants.mapIndexed { idx, p ->
                 RecommendedPlantUi(
+                    id = p.id,
                     number = p.order,
                     name = p.name,
                     description = p.description,
                     lightLabel = p.lightLabel,
                     waterLabel = p.waterLabel,
-                    imageRes = fallbacks[idx % fallbacks.size],
+                    imageRes = null,
                     imageUrl = resolveBackendImageUrl(p.imageUrl),
                 )
             },

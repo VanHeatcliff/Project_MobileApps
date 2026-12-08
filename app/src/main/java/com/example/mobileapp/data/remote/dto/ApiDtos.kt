@@ -151,6 +151,21 @@ data class PlantRecommendationsDto(
 @Serializable
 data class SelectedPlantsDto(val plantIds: List<String>)
 
+@Serializable
+data class PlantSellerDto(
+    val id: String,
+    val name: String,
+    val address: String? = null,
+    val priceIdr: Int = 0,
+    val stock: Int = 0,
+    val unit: String = "pcs",
+    val productUrl: String? = null,
+    val referralCode: String? = null,
+    val statusMitra: String = "free",
+    val badge: String? = null,
+    val rating: String = "-",
+)
+
 // ---------- Partners ----------
 @Serializable
 data class ContractorDto(

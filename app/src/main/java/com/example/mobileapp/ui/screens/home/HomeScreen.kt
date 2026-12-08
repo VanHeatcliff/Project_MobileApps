@@ -82,6 +82,7 @@ import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.components.GeneratingGardenOverlay
 import com.example.mobileapp.ui.components.RindawnProDialog
+import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.components.ZeroTokenUpgradeSnackbar
 import java.io.ByteArrayOutputStream
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
@@ -376,6 +377,8 @@ fun HomeScreen(
                 )
             }
         }
+
+        StatusBarScrim()
 
         ZeroTokenUpgradeSnackbar(
             visible = state.quotaRemaining == 0 && !snackbarDismissed && !state.isGenerating,
