@@ -8,6 +8,7 @@ import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.remote.dto.GardenDesignDto
 import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.repository.RindawnRepository
+import com.example.mobileapp.ui.components.PlantDetailPopupState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +73,7 @@ data class GardenResultsUiState(
     val maintenanceTag: String = "",
     val plants: List<RecommendedPlantUi> = emptyList(),
     val savedHistory: List<SavedDesignSummaryUi> = emptyList(),
-    val plantDetailModal: PlantDetailModalUi? = null,
+    val plantDetailPopup: PlantDetailPopupState? = null,
     val plantSellersModal: PlantSellersModalUi? = null,
 ) {
     /** Skeleton saat desain asli belum masuk dari Back End. */
@@ -197,51 +198,64 @@ class GardenResultsViewModel @Inject constructor(
     }
 
     fun onOpenPlantDetail(plant: RecommendedPlantUi) {
-        _uiState.update {
-            it.copy(
-                plantDetailModal = PlantDetailModalUi(
-                    plantId = plant.id,
-                    name = plant.name,
-                    description = plant.description,
-                    lightLabel = plant.lightLabel,
-                    waterLabel = plant.waterLabel,
-                    imageRes = plant.imageRes,
-                    imageUrl = plant.imageUrl,
-                    isLoading = repository.isLoggedIn,
-                ),
-            )
-        }
-        if (!repository.isLoggedIn) return
-        viewModelScope.launch {
-            repository.getPlantDetail(plant.id).onSuccess { dto ->
-                _uiState.update { state ->
-                    val current = state.plantDetailModal ?: return@update state
-                    if (current.plantId != plant.id) return@update state
-                    state.copy(
-                        plantDetailModal = current.copy(
-                            name = dto.name,
-                            localName = dto.localName,
-                            scientificName = dto.scientificName,
-                            description = dto.description.ifBlank { current.description },
-                            lightLabel = dto.lightLabel,
-                            waterLabel = dto.waterLabel,
-                            careLabel = dto.careLabel,
-                            priceRangeText = formatPriceRange(dto.priceMinIdr, dto.priceMaxIdr),
-                            imageUrl = resolveBackendImageUrl(dto.imageUrl) ?: current.imageUrl,
-                            isLoading = false,
-                        ),
-                    )
-                }
-            }.onFailure {
-                _uiState.update { state ->
-                    state.copy(plantDetailModal = state.plantDetailModal?.copy(isLoading = false))
-                }
+        _uiState.update { it.copy(plantDetailPopup = PlantDetailPopupState.Loading) }
+        if (!repository.isLoggedIn) {
+            _uiState.update {
+                it.copy(plantDetailPopup = PlantDetailPopupState.Error("Silakan login untuk melihat detail tanaman."))
             }
+            return
+        }
+        viewModelScope.launch {
+            repository.getPlantFullDetail(plant.id)
+                .onSuccess { dto ->
+                    val resolved = dto.copy(imageUrl = resolveBackendImageUrl(dto.imageUrl))
+                    _uiState.update { it.copy(plantDetailPopup = PlantDetailPopupState.Loaded(resolved)) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            plantDetailPopup = PlantDetailPopupState.Error(
+                                err.message ?: "Gagal memuat detail tanaman.",
+                            ),
+                        )
+                    }
+                }
         }
     }
 
     fun onDismissPlantDetail() {
-        _uiState.update { it.copy(plantDetailModal = null) }
+        _uiState.update { it.copy(plantDetailPopup = null) }
+    }
+
+    fun onToggleAddPlant(plantId: String) {
+        val currentLoaded = _uiState.value.plantDetailPopup as? PlantDetailPopupState.Loaded ?: return
+        if (currentLoaded.detail.id != plantId) return
+        val nextAdded = !currentLoaded.detail.isAdded
+        _uiState.update {
+            it.copy(plantDetailPopup = PlantDetailPopupState.Loaded(currentLoaded.detail.copy(isAdded = nextAdded)))
+        }
+        if (repository.isLoggedIn) {
+            viewModelScope.launch { repository.toggleSelectedPlant(plantId, nextAdded) }
+        }
+    }
+
+    fun onContactSellerFromDetail(seller: PlantSellerDto, plantId: String, onOpenUrl: (String) -> Unit) {
+        if (repository.isLoggedIn) {
+            viewModelScope.launch {
+                repository.contactPartner(
+                    type = "nursery",
+                    partnerId = seller.id,
+                    plantId = plantId,
+                    asalKlik = "hasil_desain",
+                ).onSuccess { res ->
+                    (seller.productUrl?.takeIf { it.isNotBlank() } ?: res.whatsappUrl)?.let(onOpenUrl)
+                }.onFailure {
+                    seller.productUrl?.takeIf { it.isNotBlank() }?.let(onOpenUrl)
+                }
+            }
+        } else {
+            seller.productUrl?.takeIf { it.isNotBlank() }?.let(onOpenUrl)
+        }
     }
 
     fun onCheckPartners(plant: RecommendedPlantUi) {

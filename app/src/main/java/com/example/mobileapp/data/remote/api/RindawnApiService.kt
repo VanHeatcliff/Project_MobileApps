@@ -10,6 +10,7 @@ import com.example.mobileapp.data.remote.dto.GenerateGardenRequestDto
 import com.example.mobileapp.data.remote.dto.GoogleLoginRequestDto
 import com.example.mobileapp.data.remote.dto.LoginRequestDto
 import com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto
+import com.example.mobileapp.data.remote.dto.PlantDetailDto
 import com.example.mobileapp.data.remote.dto.PlantRecommendationsDto
 import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.remote.dto.QuotaDto
@@ -17,6 +18,7 @@ import com.example.mobileapp.data.remote.dto.RefreshRequestDto
 import com.example.mobileapp.data.remote.dto.RegisterRequestDto
 import com.example.mobileapp.data.remote.dto.SaveStateDto
 import com.example.mobileapp.data.remote.dto.SelectedPlantsDto
+import com.example.mobileapp.data.remote.dto.SupplierProfileSummaryDto
 import com.example.mobileapp.data.remote.dto.UserDto
 import retrofit2.Response
 import retrofit2.http.Body
@@ -95,6 +97,9 @@ interface RindawnApiService {
         @Query("designId") designId: String? = null,
     ): PlantRecommendationsDto
 
+    @GET("api/v1/plants/{plantId}/detail")
+    suspend fun getPlantFullDetail(@Path("plantId") plantId: String): PlantDetailDto
+
     @GET("api/v1/plants/{plantId}")
     suspend fun getPlantDetail(@Path("plantId") plantId: String): CuratedPlantDto
 
@@ -119,6 +124,11 @@ interface RindawnApiService {
         @Query("lng") lng: Double? = null,
         @Query("limit") limit: Int = 500,
     ): PartnerRecommendationsDto
+
+    @GET("api/v1/partners/nursery/{partnerId}/summary")
+    suspend fun getSupplierSummary(
+        @Path("partnerId") partnerId: String,
+    ): SupplierProfileSummaryDto
 
     @POST("api/v1/partners/{type}/{partnerId}/contact")
     suspend fun contactPartner(

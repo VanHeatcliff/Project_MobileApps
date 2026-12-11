@@ -5,6 +5,7 @@ import com.rindawn.backend.common.ApiException
 import com.rindawn.backend.common.CuratedPlantDto
 import com.rindawn.backend.common.GardenProfileDto
 import com.rindawn.backend.common.PlantCountsDto
+import com.rindawn.backend.common.PlantDetailDto
 import com.rindawn.backend.common.PlantRecommendationsDto
 import com.rindawn.backend.common.PlantSellerDto
 import com.rindawn.backend.common.SelectedPlantsDto
@@ -61,15 +62,15 @@ class PlantService(
                 CuratedPlantDto(
                     id = row.plantId,
                     matchPercent = row.persenCocok.coerceIn(0, 99),
-                    name = row.namaEn?.takeIf { it.isNotBlank() } ?: row.namaLokal,
+                    name = row.namaLokal.ifBlank { row.namaEn.orEmpty() },
                     localName = row.namaLokal,
                     scientificName = detail?.scientificName,
-                    description = row.deskripsiSingkatEn?.takeIf { it.isNotBlank() }
-                        ?: row.deskripsiSingkatId.orEmpty(),
+                    description = row.deskripsiSingkatId?.takeIf { it.isNotBlank() }
+                        ?: row.deskripsiSingkatEn.orEmpty(),
                     category = mappedCat,
-                    lightLabel = detail?.let(PlantRecommender::lightLabel) ?: "Part Shade",
-                    waterLabel = detail?.let(PlantRecommender::waterLabel) ?: "Moderate",
-                    careLabel = detail?.let(PlantRecommender::careLabel) ?: "Medium",
+                    lightLabel = detail?.let(PlantRecommender::lightLabel) ?: "Teduh Sebagian",
+                    waterLabel = detail?.let(PlantRecommender::waterLabel) ?: "Air Sedang",
+                    careLabel = detail?.let(PlantRecommender::careLabel) ?: "Sedang",
                     imageUrl = SupabaseFunctions.toThumbUrl(row.fotoTanaman),
                     priceMinIdr = detail?.priceMinIdr,
                     priceMaxIdr = detail?.priceMaxIdr,
@@ -110,6 +111,108 @@ class PlantService(
             priceMinIdr = plant.priceMinIdr,
             priceMaxIdr = plant.priceMaxIdr,
             isAdded = plantId in selectedIds(userId),
+        )
+    }
+
+    /** Detail lengkap satu tanaman (prioritas Bahasa Indonesia) + daftar penjual dari `daftar_penjual(plant_id)`. */
+    suspend fun fullDetail(userId: UUID, plantId: String): PlantDetailDto = dbQuery {
+        val row = Tanaman.selectAll().where { Tanaman.plantId eq plantId }.singleOrNull()
+            ?: throw ApiException.notFound("Tanaman tidak ditemukan.", "PLANT_NOT_FOUND")
+        val cat = mapJenisToCategory(row[Tanaman.jenis])
+        val catLabel = when (cat) {
+            "trees" -> "Pohon"
+            "groundcover" -> "Penutup Tanah"
+            else -> "Semak & Bunga"
+        }
+        val lightLabel = when (row[Tanaman.cahaya].firstOrNull()?.lowercase()) {
+            "full_sun" -> "Matahari Penuh"
+            "partial_shade" -> "Teduh Sebagian"
+            "full_shade" -> "Teduh Penuh"
+            else -> "Semua Cahaya"
+        }
+        val waterLabel = when (row[Tanaman.kebutuhanAir]?.lowercase()) {
+            "low" -> "Air Sedikit"
+            "high" -> "Air Rutin"
+            else -> "Air Sedang"
+        }
+        val careLabel = when (row[Tanaman.tingkatPerawatan]?.lowercase()) {
+            "low" -> "Mudah"
+            "high" -> "Ahli"
+            else -> "Sedang"
+        }
+        val climateLabel = when (row[Tanaman.iklim]?.lowercase()) {
+            "lowland" -> "Dataran Rendah"
+            "highland" -> "Dataran Tinggi"
+            "all" -> "Semua Iklim"
+            else -> null
+        }
+        val growthLabel = when (row[Tanaman.kecepatanTumbuh]?.lowercase()) {
+            "slow" -> "Lambat"
+            "fast" -> "Cepat"
+            "medium" -> "Sedang"
+            else -> null
+        }
+        val rawSafety = row[Tanaman.peringatanKeamanan].orEmpty().map { it.lowercase() }
+        val isSafe = rawSafety.isEmpty() || rawSafety.all { it == "safe" }
+        val safetyLabels = rawSafety.filter { it != "safe" }.map {
+            when (it) {
+                "toxic_for_children" -> "Hati-hati untuk anak-anak"
+                "toxic_for_pets" -> "Beracun bagi hewan peliharaan"
+                "irritant_sap" -> "Getah dapat menyebabkan iritasi"
+                "thorny" -> "Memiliki duri"
+                else -> it.replace('_', ' ').replaceFirstChar { c -> c.uppercase() }
+            }
+        }
+        val mediaLabels = row[Tanaman.mediaTanam].orEmpty().map {
+            when (it.lowercase()) {
+                "garden_loam" -> "Tanah Kebun Gembur"
+                "well_draining" -> "Media Porous / Drainase Baik"
+                "sandy" -> "Berpasir"
+                "peat_moss" -> "Gambut / Sekam"
+                "hydroponic" -> "Hidroponik / Air"
+                else -> it.replace('_', ' ').replaceFirstChar { c -> c.uppercase() }
+            }
+        }
+        val resilienceLabels = row[Tanaman.ketahanan].orEmpty().map {
+            when (it.lowercase()) {
+                "heat_tolerant" -> "Tahan Panas"
+                "rain_tolerant" -> "Tahan Hujan"
+                "wind_tolerant" -> "Tahan Angin"
+                "shade_tolerant" -> "Tahan Teduh"
+                "drought_tolerant" -> "Tahan Kering"
+                else -> it.replace('_', ' ').replaceFirstChar { c -> c.uppercase() }
+            }
+        }
+        val sellers = runCatching { SupabaseFunctions.daftarPenjual(plantId, 6) }.getOrDefault(emptyList())
+
+        PlantDetailDto(
+            id = row[Tanaman.plantId],
+            name = row[Tanaman.namaLokal].ifBlank { row[Tanaman.namaEn].orEmpty() },
+            englishName = row[Tanaman.namaEn]?.takeIf { it.isNotBlank() },
+            scientificName = row[Tanaman.namaIlmiah]?.takeIf { it.isNotBlank() },
+            category = cat,
+            categoryLabel = catLabel,
+            description = row[Tanaman.deskripsiSingkatId]?.takeIf { it.isNotBlank() }
+                ?: row[Tanaman.deskripsiSingkatEn].orEmpty(),
+            careGuide = row[Tanaman.caraRawatId]?.takeIf { it.isNotBlank() }
+                ?: row[Tanaman.caraRawatEn],
+            lightLabel = lightLabel,
+            waterLabel = waterLabel,
+            careLabel = careLabel,
+            climateLabel = climateLabel,
+            growthSpeedLabel = growthLabel,
+            matureHeightCm = row[Tanaman.tinggiDewasaCm],
+            canopyWidthCm = row[Tanaman.lebarTajukCm],
+            spacingCm = row[Tanaman.jarakTanamCm],
+            plantingMedia = mediaLabels,
+            resilience = resilienceLabels,
+            safetyWarnings = safetyLabels,
+            isSafe = isSafe,
+            priceMinIdr = row[Tanaman.hargaMinimalRp],
+            priceMaxIdr = row[Tanaman.hargaMaksimalRp],
+            imageUrl = row[Tanaman.fotoTanaman]?.takeIf { it.isNotBlank() }, // foto penuh (/foto/)
+            isAdded = plantId in selectedIds(userId),
+            sellers = sellers,
         )
     }
 

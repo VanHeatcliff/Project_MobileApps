@@ -14,11 +14,13 @@ import com.example.mobileapp.data.remote.dto.GenerateGardenRequestDto
 import com.example.mobileapp.data.remote.dto.GoogleLoginRequestDto
 import com.example.mobileapp.data.remote.dto.LoginRequestDto
 import com.example.mobileapp.data.remote.dto.PartnerRecommendationsDto
+import com.example.mobileapp.data.remote.dto.PlantDetailDto
 import com.example.mobileapp.data.remote.dto.PlantRecommendationsDto
 import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.remote.dto.QuotaDto
 import com.example.mobileapp.data.remote.dto.RefreshRequestDto
 import com.example.mobileapp.data.remote.dto.RegisterRequestDto
+import com.example.mobileapp.data.remote.dto.SupplierProfileSummaryDto
 import com.example.mobileapp.data.remote.dto.UserDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -236,6 +238,10 @@ class RindawnRepository @Inject constructor(
         api.getPlantSellers(plantId = plantId, limit = limit)
     }
 
+    suspend fun getPlantFullDetail(plantId: String): Result<PlantDetailDto> = safeCall {
+        api.getPlantFullDetail(plantId)
+    }
+
     suspend fun toggleSelectedPlant(plantId: String, add: Boolean): Result<List<String>> = safeCall {
         val res = if (add) api.addSelectedPlant(plantId) else api.removeSelectedPlant(plantId)
         val selectedSet = res.plantIds.toSet()
@@ -261,11 +267,26 @@ class RindawnRepository @Inject constructor(
         }
     }
 
-    suspend fun contactPartner(type: String, partnerId: String, message: String? = null): Result<ContactPartnerResponseDto> = safeCall {
+    suspend fun getSupplierSummary(partnerId: String): Result<SupplierProfileSummaryDto> = safeCall {
+        api.getSupplierSummary(partnerId)
+    }
+
+    suspend fun contactPartner(
+        type: String,
+        partnerId: String,
+        message: String? = null,
+        plantId: String? = null,
+        asalKlik: String? = null,
+    ): Result<ContactPartnerResponseDto> = safeCall {
         api.contactPartner(
             type = type,
             partnerId = partnerId,
-            body = ContactPartnerRequestDto(designId = _activeDesign.value?.designId, message = message),
+            body = ContactPartnerRequestDto(
+                designId = _activeDesign.value?.designId,
+                plantId = plantId,
+                asalKlik = asalKlik,
+                message = message,
+            ),
         )
     }
 

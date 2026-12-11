@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
 import com.example.mobileapp.core.util.resolveBackendImageUrl
+import com.example.mobileapp.data.remote.dto.SupplierProfileSummaryDto
 import com.example.mobileapp.data.repository.RindawnRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,12 +40,20 @@ data class SupplierPartnerUi(
     val isRecommended: Boolean = false,
 )
 
+sealed interface SupplierProfilePopupState {
+    data object Loading : SupplierProfilePopupState
+    data class Loaded(val summary: SupplierProfileSummaryDto) : SupplierProfilePopupState
+    data class Error(val message: String) : SupplierProfilePopupState
+}
+
 data class PartnerRecommendationsUiState(
     val selectedTab: PartnerTab = PartnerTab.CONTRACTORS,
     val contractors: List<ContractorPartnerUi> = emptyList(),
     val suppliers: List<SupplierPartnerUi> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val supplierProfilePopup: SupplierProfilePopupState? = null,
+    val showContractorDevDialog: Boolean = false,
 ) {
     val totalPartners: Int get() = contractors.size + suppliers.size
     val showSkeleton: Boolean get() = isLoading && contractors.isEmpty() && suppliers.isEmpty()
@@ -112,6 +121,38 @@ class PartnerRecommendationsViewModel @Inject constructor(
 
     fun onTabSelect(tab: PartnerTab) {
         _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    fun onViewContractorProfile() {
+        _uiState.update { it.copy(showContractorDevDialog = true) }
+    }
+
+    fun onDismissContractorDevDialog() {
+        _uiState.update { it.copy(showContractorDevDialog = false) }
+    }
+
+    fun onViewSupplierProfile(supplierId: String) {
+        _uiState.update { it.copy(supplierProfilePopup = SupplierProfilePopupState.Loading) }
+        viewModelScope.launch {
+            repository.getSupplierSummary(supplierId)
+                .onSuccess { dto ->
+                    val resolved = dto.copy(imageUrl = resolveBackendImageUrl(dto.imageUrl))
+                    _uiState.update { it.copy(supplierProfilePopup = SupplierProfilePopupState.Loaded(resolved)) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            supplierProfilePopup = SupplierProfilePopupState.Error(
+                                err.message ?: "Gagal memuat profil penyedia tanaman.",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onDismissSupplierProfile() {
+        _uiState.update { it.copy(supplierProfilePopup = null) }
     }
 
     fun refresh() {

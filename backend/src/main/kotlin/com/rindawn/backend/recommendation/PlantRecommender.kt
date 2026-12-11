@@ -123,23 +123,23 @@ object PlantRecommender {
         return (total / max * 100).roundToInt().coerceIn(0, 99)
     }
 
-    // ---------- Label UI (dipakai bila kolom *_label di dataset kosong) ----------
+    // ---------- Label UI Bahasa Indonesia (dipakai bila kolom *_label di dataset kosong) ----------
     fun lightLabel(p: PlantRecord): String = p.lightLabel ?: when (p.lightLevels.firstOrNull()) {
-        "full_sun" -> "Full Sun"
-        "partial_shade" -> "Part Shade"
-        "full_shade" -> "Full Shade"
-        else -> "Any Light"
+        "full_sun" -> "Matahari Penuh"
+        "partial_shade" -> "Teduh Sebagian"
+        "full_shade" -> "Teduh Penuh"
+        else -> "Semua Cahaya"
     }
 
     fun waterLabel(p: PlantRecord): String = p.waterLabel ?: when (p.waterNeed) {
-        "low" -> "Low"
-        "high" -> "Regular"
-        else -> "Moderate"
+        "low" -> "Air Sedikit"
+        "high" -> "Air Rutin"
+        else -> "Air Sedang"
     }
 
     fun careLabel(p: PlantRecord): String = p.careLabel ?: when (p.maintenance) {
-        "low" -> "Easy"
-        "high" -> "Expert"
-        else -> "Medium"
+        "low" -> "Mudah"
+        "high" -> "Ahli"
+        else -> "Sedang"
     }
 }

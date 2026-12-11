@@ -8,16 +8,19 @@ import com.rindawn.backend.common.ContractorDto
 import com.rindawn.backend.common.PartnerDetailDto
 import com.rindawn.backend.common.PartnerRecommendationsDto
 import com.rindawn.backend.common.SupplierDto
+import com.rindawn.backend.common.SupplierProfileSummaryDto
 import com.rindawn.backend.db.DesainTersimpan
 import com.rindawn.backend.db.KlikKontak
 import com.rindawn.backend.db.Kontraktor
 import com.rindawn.backend.db.Penjual
+import com.rindawn.backend.db.PenjualRingkasan
 import com.rindawn.backend.db.SupabaseFunctions
 import com.rindawn.backend.db.dbQuery
 import com.rindawn.backend.garden.GardenService
 import com.rindawn.backend.profile.ProfileService
 import com.rindawn.backend.recommendation.MatchContext
 import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
 import java.net.URLEncoder
 import java.time.Instant
 import java.util.Locale
@@ -82,7 +85,7 @@ class PartnerService(
                 ContractorDto(
                     id = c.kontraktorId,
                     name = c.namaKontraktor,
-                    location = listOfNotNull(c.kota, c.labelTampil).joinToString(" • "),
+                    location = c.kota.orEmpty(),
                     description = desc,
                     rating = c.ratingGoogle?.let { "%.1f".format(Locale.US, it) } ?: "-",
                     reviewCount = extra?.get(Kontraktor.jumlahUlasan) ?: 0,
@@ -96,6 +99,28 @@ class PartnerService(
 
             PartnerRecommendationsDto(contractors.size + suppliers.size, contractors, suppliers)
         }
+    }
+
+    /** Profil ringkas penyedia tanaman langsung dari tabel/view `penjual_ringkasan`. */
+    suspend fun supplierSummary(id: String): SupplierProfileSummaryDto = dbQuery {
+        val r = PenjualRingkasan.selectAll()
+            .where { PenjualRingkasan.penjualId eq id }
+            .singleOrNull()
+            ?: throw ApiException.notFound("Profil penyedia tanaman tidak ditemukan.")
+        SupplierProfileSummaryDto(
+            id = r[PenjualRingkasan.penjualId],
+            name = r[PenjualRingkasan.namaPenjual],
+            city = r[PenjualRingkasan.kota].orEmpty(),
+            address = r[PenjualRingkasan.alamatSingkat],
+            description = r[PenjualRingkasan.deskripsiSingkat],
+            imageUrl = r[PenjualRingkasan.fotoSampulUrl]?.takeIf { it.isNotBlank() },
+            rating = r[PenjualRingkasan.ratingGoogle]?.toDouble()?.let { "%.1f".format(Locale.US, it) } ?: "-",
+            reviewCount = r[PenjualRingkasan.jumlahUlasan] ?: 0,
+            statusMitra = r[PenjualRingkasan.statusMitra] ?: "free",
+            labelTampil = r[PenjualRingkasan.labelTampil],
+            whatsapp = r[PenjualRingkasan.kontakWa],
+            speciesCount = r[PenjualRingkasan.jumlahSpesies],
+        )
     }
 
     suspend fun detail(type: String, id: String): PartnerDetailDto = dbQuery {

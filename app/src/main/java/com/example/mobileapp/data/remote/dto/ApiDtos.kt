@@ -152,6 +152,35 @@ data class PlantRecommendationsDto(
 data class SelectedPlantsDto(val plantIds: List<String>)
 
 @Serializable
+data class PlantDetailDto(
+    val id: String,
+    val name: String,
+    val englishName: String? = null,
+    val scientificName: String? = null,
+    val category: String,
+    val categoryLabel: String,
+    val description: String,
+    val careGuide: String? = null,
+    val lightLabel: String,
+    val waterLabel: String,
+    val careLabel: String,
+    val climateLabel: String? = null,
+    val growthSpeedLabel: String? = null,
+    val matureHeightCm: Int? = null,
+    val canopyWidthCm: Int? = null,
+    val spacingCm: Int? = null,
+    val plantingMedia: List<String> = emptyList(),
+    val resilience: List<String> = emptyList(),
+    val safetyWarnings: List<String> = emptyList(),
+    val isSafe: Boolean = true,
+    val priceMinIdr: Int? = null,
+    val priceMaxIdr: Int? = null,
+    val imageUrl: String? = null,
+    val isAdded: Boolean = false,
+    val sellers: List<PlantSellerDto> = emptyList(),
+)
+
+@Serializable
 data class PlantSellerDto(
     val id: String,
     val name: String,
@@ -216,4 +245,20 @@ data class ContactPartnerResponseDto(
     val whatsappUrl: String? = null,
     val phone: String? = null,
     val email: String? = null,
+)
+
+@Serializable
+data class SupplierProfileSummaryDto(
+    val id: String,
+    val name: String,
+    val city: String,
+    val address: String? = null,
+    val description: String? = null,
+    val imageUrl: String? = null,
+    val rating: String = "-",
+    val reviewCount: Int = 0,
+    val statusMitra: String = "free",
+    val labelTampil: String? = null,
+    val whatsapp: String? = null,
+    val speciesCount: Long = 0,
 )
