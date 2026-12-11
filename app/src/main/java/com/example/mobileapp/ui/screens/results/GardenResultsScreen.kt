@@ -18,6 +18,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,6 +95,7 @@ import com.example.mobileapp.ui.components.EmptyStateMessage
 import com.example.mobileapp.ui.components.IncludedPlantSkeleton
 import com.example.mobileapp.ui.components.ListRowSkeleton
 import com.example.mobileapp.ui.components.ParagraphSkeleton
+import com.example.mobileapp.ui.components.PlantDetailPopupDialog
 import com.example.mobileapp.ui.components.RindawnRemoteImage
 import com.example.mobileapp.ui.components.SkeletonBlock
 import com.example.mobileapp.ui.components.SkeletonLine
@@ -152,6 +155,12 @@ fun GardenResultsRoute(
         onSelectHistoryDesign = viewModel::onSelectHistoryDesign,
         onOpenPlantDetail = viewModel::onOpenPlantDetail,
         onDismissPlantDetail = viewModel::onDismissPlantDetail,
+        onToggleAddPlant = viewModel::onToggleAddPlant,
+        onContactSellerFromDetail = { seller, plantId ->
+            viewModel.onContactSellerFromDetail(seller, plantId) { url ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+        },
         onCheckPartners = viewModel::onCheckPartners,
         onDismissSellers = viewModel::onDismissSellers,
         onOpenSeller = { seller ->
@@ -216,6 +225,8 @@ fun GardenResultsScreen(
     onSelectHistoryDesign: (String) -> Unit = {},
     onOpenPlantDetail: (RecommendedPlantUi) -> Unit = {},
     onDismissPlantDetail: () -> Unit = {},
+    onToggleAddPlant: (String) -> Unit = {},
+    onContactSellerFromDetail: (PlantSellerDto, String) -> Unit = { _, _ -> },
     onCheckPartners: (RecommendedPlantUi) -> Unit = {},
     onDismissSellers: () -> Unit = {},
     onOpenSeller: (PlantSellerDto) -> Unit = {},
@@ -577,10 +588,12 @@ fun GardenResultsScreen(
     StatusBarScrim()
     }
 
-    state.plantDetailModal?.let { detail ->
-        PlantDetailDialog(
-            detail = detail,
+    state.plantDetailPopup?.let { popupState ->
+        PlantDetailPopupDialog(
+            popupState = popupState,
             onDismiss = onDismissPlantDetail,
+            onToggleAdd = onToggleAddPlant,
+            onContactSeller = onContactSellerFromDetail,
         )
     }
 
@@ -593,6 +606,7 @@ fun GardenResultsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IncludedPlantCard(
     plant: RecommendedPlantUi,
@@ -602,125 +616,136 @@ private fun IncludedPlantCard(
     Surface(
         color = RindawnPlantCard,
         shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onSeeDetails),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            RindawnRemoteImage(
-                url = plant.imageUrl,
-                contentDescription = plant.name,
-                fallbackRes = plant.imageRes,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .background(RindawnGreen, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = plant.number,
-                            color = RindawnCream,
-                            fontFamily = Poppins,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                        )
-                    }
-                    Text(
-                        text = plant.name,
-                        color = RindawnInk,
-                        fontFamily = Poppins,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        lineHeight = 22.sp,
-                    )
-                }
-
-                Text(
-                    text = plant.description,
-                    color = RindawnInkSecondary,
-                    fontFamily = Poppins,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    letterSpacing = 0.01.em,
+                RindawnRemoteImage(
+                    url = plant.imageUrl,
+                    contentDescription = plant.name,
+                    fallbackRes = plant.imageRes,
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(RoundedCornerShape(14.dp)),
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        PlantMetaItem(icon = Icons.Rounded.WbTwilight, label = plant.lightLabel)
-                        PlantMetaItem(icon = Icons.Rounded.WaterDrop, label = plant.waterLabel)
-                    }
-
-                    Surface(
-                        color = RindawnGreen,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onCheckPartners),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .background(RindawnGreen, CircleShape),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Storefront,
-                                contentDescription = null,
-                                tint = RindawnCream,
-                                modifier = Modifier.size(12.dp),
-                            )
                             Text(
-                                text = "Cek Mitra",
+                                text = plant.number,
                                 color = RindawnCream,
                                 fontFamily = Poppins,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
                             )
                         }
+                        Text(
+                            text = plant.name,
+                            color = RindawnInk,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            lineHeight = 21.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                }
 
+                    Text(
+                        text = plant.description,
+                        color = RindawnInkSecondary,
+                        fontFamily = Poppins,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        letterSpacing = 0.01.em,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Kondisi cahaya & air di baris sendiri (FlowRow) agar tidak pernah terpotong per huruf
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PlantMetaItem(icon = Icons.Rounded.WbTwilight, label = plant.lightLabel)
+                PlantMetaItem(icon = Icons.Rounded.WaterDrop, label = plant.waterLabel)
+            }
+
+            // Baris aksi rapi: Lihat detail (kiri) & Cek Mitra (kanan)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = "Lihat detail \u2192",
                     color = RindawnGreen,
                     fontFamily = Poppins,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clickable(onClick = onSeeDetails),
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onSeeDetails)
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
                 )
+
+                Surface(
+                    color = RindawnGreen,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onCheckPartners),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Storefront,
+                            contentDescription = null,
+                            tint = RindawnCream,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "Cek Mitra",
+                            color = RindawnCream,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                        )
+                    }
+                }
             }
         }
     }

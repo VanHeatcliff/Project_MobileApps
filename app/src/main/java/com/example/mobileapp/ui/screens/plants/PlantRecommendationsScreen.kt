@@ -1,5 +1,7 @@
 package com.example.mobileapp.ui.screens.plants
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,11 +64,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
+import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.ui.components.AppBottomBar
 import com.example.mobileapp.ui.components.BottomTab
 import com.example.mobileapp.ui.components.GeneratingGardenOverlay
 import com.example.mobileapp.ui.components.EmptyStateMessage
 import com.example.mobileapp.ui.components.PlantCardSkeleton
+import com.example.mobileapp.ui.components.PlantDetailPopupDialog
 import com.example.mobileapp.ui.components.RindawnRemoteImage
 import com.example.mobileapp.ui.components.StatusBarScrim
 import com.example.mobileapp.ui.theme.GardenPlannerTheme
@@ -89,9 +94,17 @@ fun PlantRecommendationsRoute(
     viewModel: PlantRecommendationsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     PlantRecommendationsScreen(
         state = state,
         onCategorySelect = viewModel::onCategorySelect,
+        onPlantClick = viewModel::onPlantCardClick,
+        onDismissDetailPopup = viewModel::onDismissDetailPopup,
+        onContactSeller = { seller, plantId ->
+            viewModel.onContactSeller(seller, plantId) { url ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+        },
         onToggleAddPlant = viewModel::onToggleAddPlant,
         onGenerateGarden = { viewModel.onGenerateWithSelected(onGenerateGarden) },
         onTabSelected = onTabSelected,
@@ -102,6 +115,9 @@ fun PlantRecommendationsRoute(
 fun PlantRecommendationsScreen(
     state: PlantRecommendationsUiState,
     onCategorySelect: (PlantCategory) -> Unit,
+    onPlantClick: (String) -> Unit = {},
+    onDismissDetailPopup: () -> Unit = {},
+    onContactSeller: (PlantSellerDto, String) -> Unit = { _, _ -> },
     onToggleAddPlant: (String) -> Unit,
     onGenerateGarden: () -> Unit,
     onTabSelected: (BottomTab) -> Unit,
@@ -161,6 +177,7 @@ fun PlantRecommendationsScreen(
                         else -> state.visiblePlants.forEach { plant ->
                             CuratedPlantCard(
                                 plant = plant,
+                                onCardClick = { onPlantClick(plant.id) },
                                 onToggleAdd = { onToggleAddPlant(plant.id) },
                             )
                         }
@@ -202,6 +219,15 @@ fun PlantRecommendationsScreen(
         StatusBarScrim()
         if (state.isGenerating) {
             GeneratingGardenOverlay()
+        }
+
+        state.detailPopup?.let { popupState ->
+            PlantDetailPopupDialog(
+                popupState = popupState,
+                onDismiss = onDismissDetailPopup,
+                onToggleAdd = onToggleAddPlant,
+                onContactSeller = onContactSeller,
+            )
         }
     }
 }
@@ -322,12 +348,16 @@ private fun FilterCountTab(
 @Composable
 private fun CuratedPlantCard(
     plant: CuratedPlantUi,
+    onCardClick: () -> Unit,
     onToggleAdd: () -> Unit,
 ) {
     Surface(
         color = RindawnGreen,
         shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onCardClick),
     ) {
         Column(
             modifier = Modifier

@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.mobileapp.R
 import com.example.mobileapp.core.util.resolveBackendImageUrl
 import com.example.mobileapp.data.remote.dto.CuratedPlantDto
+import com.example.mobileapp.data.remote.dto.PlantSellerDto
 import com.example.mobileapp.data.repository.RindawnRepository
+import com.example.mobileapp.ui.components.PlantDetailPopupState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,7 @@ data class PlantRecommendationsUiState(
     val isLoading: Boolean = false,
     val isGenerating: Boolean = false,
     val errorMessage: String? = null,
+    val detailPopup: PlantDetailPopupState? = null,
 ) {
     /** Skeleton hanya tampil saat memuat pertama kali (belum ada data asli). */
     val showSkeleton: Boolean get() = isLoading && plants.isEmpty()
@@ -151,14 +154,65 @@ class PlantRecommendationsViewModel @Inject constructor(
         _uiState.update { it.copy(selectedCategory = category) }
     }
 
+    fun onPlantCardClick(plantId: String) {
+        _uiState.update { it.copy(detailPopup = PlantDetailPopupState.Loading) }
+        viewModelScope.launch {
+            repository.getPlantFullDetail(plantId)
+                .onSuccess { dto ->
+                    val resolved = dto.copy(imageUrl = resolveBackendImageUrl(dto.imageUrl))
+                    _uiState.update { it.copy(detailPopup = PlantDetailPopupState.Loaded(resolved)) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            detailPopup = PlantDetailPopupState.Error(
+                                err.message ?: "Gagal memuat detail tanaman.",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onDismissDetailPopup() {
+        _uiState.update { it.copy(detailPopup = null) }
+    }
+
+    fun onContactSeller(seller: PlantSellerDto, plantId: String, onOpenUrl: (String) -> Unit) {
+        if (repository.isLoggedIn) {
+            viewModelScope.launch {
+                repository.contactPartner(
+                    type = "nursery",
+                    partnerId = seller.id,
+                    plantId = plantId,
+                    asalKlik = "detail_tanaman",
+                ).onSuccess { res ->
+                    (seller.productUrl?.takeIf { it.isNotBlank() } ?: res.whatsappUrl)?.let(onOpenUrl)
+                }.onFailure {
+                    seller.productUrl?.takeIf { it.isNotBlank() }?.let(onOpenUrl)
+                }
+            }
+        } else {
+            seller.productUrl?.takeIf { it.isNotBlank() }?.let(onOpenUrl)
+        }
+    }
+
     fun onToggleAddPlant(plantId: String) {
         val target = _uiState.value.plants.find { it.id == plantId } ?: return
         val nextAdded = !target.isAdded
         _uiState.update { state ->
+            val updatedPopup = (state.detailPopup as? PlantDetailPopupState.Loaded)?.let { loaded ->
+                if (loaded.detail.id == plantId) {
+                    PlantDetailPopupState.Loaded(loaded.detail.copy(isAdded = nextAdded))
+                } else {
+                    loaded
+                }
+            } ?: state.detailPopup
             state.copy(
                 plants = state.plants.map { plant ->
                     if (plant.id == plantId) plant.copy(isAdded = nextAdded) else plant
                 },
+                detailPopup = updatedPopup,
             )
         }
         if (repository.isLoggedIn) {

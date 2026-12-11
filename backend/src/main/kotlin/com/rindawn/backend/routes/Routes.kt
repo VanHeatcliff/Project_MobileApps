@@ -171,6 +171,10 @@ fun Application.configureRouting(
                         val plantId = call.parameters["plantId"] ?: throw ApiException.badRequest("plantId kosong.")
                         call.respond(plantService.detail(call.userId(), plantId))
                     }
+                    get("/{plantId}/detail") {
+                        val plantId = call.parameters["plantId"] ?: throw ApiException.badRequest("plantId kosong.")
+                        call.respond(plantService.fullDetail(call.userId(), plantId))
+                    }
                     get("/{plantId}/sellers") {
                         val plantId = call.parameters["plantId"] ?: throw ApiException.badRequest("plantId kosong.")
                         val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 30) ?: 10
@@ -187,6 +191,10 @@ fun Application.configureRouting(
                         val city = call.request.queryParameters["city"]
                         val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 500) ?: 500
                         call.respond(partnerService.recommendations(call.userId(), designId, lat, lng, city, limit))
+                    }
+                    get("/nursery/{partnerId}/summary") {
+                        val id = call.parameters["partnerId"].orEmpty()
+                        call.respond(partnerService.supplierSummary(id))
                     }
                     get("/{type}/{partnerId}") {
                         val type = call.parameters["type"].orEmpty()

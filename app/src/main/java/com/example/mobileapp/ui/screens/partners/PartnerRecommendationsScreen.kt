@@ -4,8 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,12 +34,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,11 +62,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mobileapp.R
@@ -95,6 +108,13 @@ fun PartnerRecommendationsRoute(
         onTabFilterSelect = viewModel::onTabSelect,
         onSkip = onSkip,
         onViewProfile = onViewProfile,
+        onViewContractorProfile = { viewModel.onViewContractorProfile() },
+        onDismissContractorDevDialog = viewModel::onDismissContractorDevDialog,
+        onViewSupplierProfile = { supplierId ->
+            viewModel.onViewSupplierProfile(supplierId)
+            onViewProfile(supplierId)
+        },
+        onDismissSupplierProfile = viewModel::onDismissSupplierProfile,
         onContact = { partnerId ->
             viewModel.onContactPartner(partnerId) { url ->
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -111,6 +131,10 @@ fun PartnerRecommendationsScreen(
     onTabFilterSelect: (PartnerTab) -> Unit = {},
     onSkip: () -> Unit,
     onViewProfile: (String) -> Unit,
+    onViewContractorProfile: (String) -> Unit = onViewProfile,
+    onDismissContractorDevDialog: () -> Unit = {},
+    onViewSupplierProfile: (String) -> Unit = onViewProfile,
+    onDismissSupplierProfile: () -> Unit = {},
     onContact: (String) -> Unit,
     onTabSelected: (BottomTab) -> Unit,
 ) {
@@ -241,7 +265,7 @@ fun PartnerRecommendationsScreen(
                     ) {
                         ContractorCard(
                             contractor = contractor,
-                            onViewProfile = { onViewProfile(contractor.id) },
+                            onViewProfile = { onViewContractorProfile(contractor.id) },
                             onContact = { onContact(contractor.id) },
                         )
                     }
@@ -259,7 +283,7 @@ fun PartnerRecommendationsScreen(
                     ) {
                         SupplierCard(
                             supplier = supplier,
-                            onViewProfile = { onViewProfile(supplier.id) },
+                            onViewProfile = { onViewSupplierProfile(supplier.id) },
                             onContact = { onContact(supplier.id) },
                         )
                     }
@@ -268,6 +292,393 @@ fun PartnerRecommendationsScreen(
         }
     }
     StatusBarScrim()
+
+    if (state.showContractorDevDialog) {
+        ContractorUnderDevelopmentDialog(onDismiss = onDismissContractorDevDialog)
+    }
+
+    state.supplierProfilePopup?.let { popupState ->
+        SupplierProfilePopupDialog(
+            popupState = popupState,
+            onDismiss = onDismissSupplierProfile,
+            onContact = { supplierId ->
+                onDismissSupplierProfile()
+                onContact(supplierId)
+            },
+        )
+    }
+    }
+}
+
+@Composable
+private fun ContractorUnderDevelopmentDialog(
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = RindawnCream,
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 380.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(RindawnSageLight, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Construction,
+                        contentDescription = null,
+                        tint = RindawnGreen,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+
+                Text(
+                    text = "Dalam Tahap Pengembangan",
+                    color = RindawnInk,
+                    fontFamily = Poppins,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center,
+                )
+
+                Text(
+                    text = "Halaman profil detail kontraktor saat ini masih dalam tahap pengembangan. Kamu tetap bisa menghubungi kontraktor langsung melalui tombol Hubungi.",
+                    color = RindawnInkSecondary,
+                    fontFamily = Poppins,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    textAlign = TextAlign.Center,
+                )
+
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RindawnGreen,
+                        contentColor = RindawnCream,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                ) {
+                    Text(
+                        text = "Mengerti",
+                        fontFamily = Poppins,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SupplierProfilePopupDialog(
+    popupState: SupplierProfilePopupState,
+    onDismiss: () -> Unit,
+    onContact: (String) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            color = RindawnCream,
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .widthIn(max = 420.dp),
+        ) {
+            when (popupState) {
+                SupplierProfilePopupState.Loading -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            color = RindawnGreen,
+                            trackColor = RindawnSageLight,
+                            strokeWidth = 3.5.dp,
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Text(
+                            text = "Memuat profil penyedia tanaman...",
+                            color = RindawnInkSecondary,
+                            fontFamily = Poppins,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+
+                is SupplierProfilePopupState.Error -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            text = "Gagal Memuat Profil",
+                            color = RindawnInk,
+                            fontFamily = Poppins,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        )
+                        Text(
+                            text = popupState.message,
+                            color = RindawnInkSecondary,
+                            fontFamily = Poppins,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RindawnGreen,
+                                contentColor = RindawnCream,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "Tutup",
+                                fontFamily = Poppins,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                is SupplierProfilePopupState.Loaded -> {
+                    val s = popupState.summary
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        // Cover Image + Close & Badge
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp),
+                        ) {
+                            RindawnRemoteImage(
+                                url = s.imageUrl,
+                                contentDescription = s.name,
+                                fallbackRes = null,
+                                onDark = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+
+                            if (!s.labelTampil.isNullOrBlank()) {
+                                RecommendedByUsBadge(
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(12.dp),
+                                )
+                            }
+
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                                    .size(34.dp)
+                                    .background(RindawnCream.copy(alpha = 0.92f), CircleShape),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Tutup",
+                                    tint = RindawnInk,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = s.name,
+                                color = RindawnInk,
+                                fontFamily = Poppins,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp,
+                                lineHeight = 25.sp,
+                            )
+
+                            // Location & Address
+                            val locationLine = listOfNotNull(
+                                s.address?.takeIf { it.isNotBlank() },
+                                s.city.takeIf { it.isNotBlank() },
+                            ).joinToString(", ")
+                            if (locationLine.isNotBlank()) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocationOn,
+                                        contentDescription = null,
+                                        tint = RindawnGreen,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(16.dp),
+                                    )
+                                    Text(
+                                        text = locationLine,
+                                        color = RindawnInkSecondary,
+                                        fontFamily = Poppins,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                    )
+                                }
+                            }
+
+                            // Rating & Species Count Chips
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    color = White,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, RindawnInputBorder),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Star,
+                                            contentDescription = null,
+                                            tint = RindawnGreen,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "${s.rating} (${s.reviewCount})",
+                                            color = RindawnInk,
+                                            fontFamily = Poppins,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    color = White,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, RindawnInputBorder),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Eco,
+                                            contentDescription = null,
+                                            tint = RindawnGreen,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "${s.speciesCount} spesies",
+                                            color = RindawnInk,
+                                            fontFamily = Poppins,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (!s.description.isNullOrBlank()) {
+                                HorizontalDivider(color = RindawnInputBorder)
+                                Text(
+                                    text = s.description,
+                                    color = RindawnInkSecondary,
+                                    fontFamily = Poppins,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, RindawnInputBorder),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp),
+                                ) {
+                                    Text(
+                                        text = "Tutup",
+                                        color = RindawnInk,
+                                        fontFamily = Poppins,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+
+                                Button(
+                                    onClick = { onContact(s.id) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = RindawnGreen,
+                                        contentColor = RindawnCream,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .height(46.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MailOutline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Hubungi",
+                                        fontFamily = Poppins,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

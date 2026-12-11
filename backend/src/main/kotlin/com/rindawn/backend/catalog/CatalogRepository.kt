@@ -94,12 +94,12 @@ class CatalogRepository {
 
         return PlantRecord(
             id = this[Tanaman.plantId],
-            name = this[Tanaman.namaEn]?.takeIf { it.isNotBlank() } ?: this[Tanaman.namaLokal],
+            name = this[Tanaman.namaLokal].ifBlank { this[Tanaman.namaEn].orEmpty() },
             localName = this[Tanaman.namaLokal],
             scientificName = this[Tanaman.namaIlmiah],
             category = category,
-            description = this[Tanaman.deskripsiSingkatEn]?.takeIf { it.isNotBlank() }
-                ?: this[Tanaman.deskripsiSingkatId],
+            description = this[Tanaman.deskripsiSingkatId]?.takeIf { it.isNotBlank() }
+                ?: this[Tanaman.deskripsiSingkatEn],
             lightLevels = this[Tanaman.cahaya].map { it.lowercase() },
             waterNeed = waterNeed,
             maintenance = this[Tanaman.tingkatPerawatan]?.lowercase() ?: "medium",
